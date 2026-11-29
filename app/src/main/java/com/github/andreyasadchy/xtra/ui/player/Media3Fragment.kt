@@ -175,6 +175,9 @@ class Media3Fragment : Media3PlayerFragment(), PlaybackVideoInfoHost, ClipEditor
                 null
             }
         }
+
+    override fun isPlayerPlaying(): Boolean = player?.isPlaying == true
+
     private val liveCatchUpHintPresses = mutableListOf<Long>()
     private var playerListener: Player.Listener? = null
     private val mediaControllerListener = object : MediaController.Listener {
@@ -1470,7 +1473,7 @@ class Media3Fragment : Media3PlayerFragment(), PlaybackVideoInfoHost, ClipEditor
                         }
                         updateProgress()
                         if (isAdded && view != null) {
-                            requireView().keepScreenOn = isPlaying && canEnterPictureInPicture()
+                            updateKeepScreenOn(isPlaying)
                         }
                     }
 
@@ -1839,8 +1842,8 @@ class Media3Fragment : Media3PlayerFragment(), PlaybackVideoInfoHost, ClipEditor
                     if (viewModel.started && player.currentMediaItem != null) {
                         chatFragment?.startReplayChatLoad()
                     }
-                    if (canEnterPictureInPicture()) {
-                        requireView().keepScreenOn = player.isPlaying
+                    if (canEnterPictureInPicture() || viewModel.waitingForLiveStream.value) {
+                        updateKeepScreenOn(player.isPlaying)
                     }
                     if (videoType == VIDEO || videoType == CLIP || videoType == OFFLINE_VIDEO) {
                         val duration = player.duration.takeIf { it != Media3C.TIME_UNSET } ?: 0L
@@ -2340,6 +2343,7 @@ class Media3Fragment : Media3PlayerFragment(), PlaybackVideoInfoHost, ClipEditor
             wasWaitingForLive && !isLiveRewindActiveOrSwitching() -> {
                 if (viewModel.quality?.name == CHAT_ONLY_QUALITY) {
                     viewModel.waitingForLiveStream.value = false
+                    updateKeepScreenOn(controller?.isPlaying == true)
                     "keep_chat_only"
                 } else {
                     val now = SystemClock.elapsedRealtime()
