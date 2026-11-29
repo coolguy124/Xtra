@@ -728,6 +728,7 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
                         waiting to image
                     }.collectLatest { (waiting, image) ->
                         if (waiting) {
+                            updateKeepScreenOn()
                             binding.streamOfflineImage.isVisible = true
                             binding.bufferingIndicator.isVisible = false
                             requireContext().imageLoader.enqueue(
@@ -3440,6 +3441,7 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
         if (videoType != STREAM || isLiveRewindActiveOrSwitching()) return
         clearPlayerError()
         viewModel.waitingForLiveStream.value = true
+        updateKeepScreenOn()
         binding.streamOfflineImage.isVisible = true
         binding.bufferingIndicator.isVisible = false
         viewModel.loadStreamOfflineImage(
@@ -3450,7 +3452,16 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
 
     protected fun clearOfflineStream() {
         viewModel.waitingForLiveStream.value = false
+        updateKeepScreenOn()
         binding.streamOfflineImage.isVisible = false
+    }
+
+    protected open fun isPlayerPlaying(): Boolean = false
+
+    protected fun updateKeepScreenOn(isPlaying: Boolean = isPlayerPlaying()) {
+        if (!isAdded || view == null) return
+        requireView().keepScreenOn = (isPlaying && canEnterPictureInPicture()) ||
+            (videoType == STREAM && viewModel.waitingForLiveStream.value)
     }
 
     protected fun showPlayerError(@StringRes message: Int, retry: (() -> Unit)? = null) {
