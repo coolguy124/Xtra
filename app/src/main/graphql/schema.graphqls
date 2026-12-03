@@ -41,6 +41,10 @@ type BroadcastSettings {
     title: String
 }
 
+type ChatSettings {
+    rules: [String]
+}
+
 type Channel {
     schedule: Schedule
     chatters: ChattersInfo
@@ -388,6 +392,7 @@ type User {
     broadcastBadges: [Badge]
     broadcastSettings: BroadcastSettings,
     channel: Channel
+    chatSettings: ChatSettings
     cheer: CheerInfo
     clips(first: Int, after: Cursor, criteria: UserClipsInput): ClipConnection
     createdAt: Time

@@ -1,0 +1,9 @@
+query UserChatRules($login: String!) {
+    user(login: $login) {
+        id
+        login
+        chatSettings {
+            rules
+        }
+    }
+}

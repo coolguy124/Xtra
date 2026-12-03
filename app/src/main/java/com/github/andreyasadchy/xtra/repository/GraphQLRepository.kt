@@ -37,6 +37,7 @@ import com.github.andreyasadchy.xtra.graphql.TopGamesQuery
 import com.github.andreyasadchy.xtra.graphql.TopStreamsQuery
 import com.github.andreyasadchy.xtra.graphql.UserScheduleQuery
 import com.github.andreyasadchy.xtra.graphql.UserProfileConnectionQuery
+import com.github.andreyasadchy.xtra.graphql.UserChatRulesQuery
 import com.github.andreyasadchy.xtra.graphql.UserAboutQuery
 import com.github.andreyasadchy.xtra.graphql.UserBadgesQuery
 import com.github.andreyasadchy.xtra.graphql.UserChannelPageQuery
@@ -1132,6 +1133,10 @@ class GraphQLRepository(
             login = if (!login.isNullOrBlank()) Optional.Present(login) else Optional.Absent,
         )
         sendQuery(networkLibrary, headers, query)
+    }
+
+    suspend fun loadQueryUserChatRules(networkLibrary: String?, headers: Map<String, String>, login: String): ApolloResponse<UserChatRulesQuery.Data> = withContext(Dispatchers.IO) {
+        sendQuery(networkLibrary, headers, UserChatRulesQuery(login))
     }
 
     suspend fun loadQueryUserSchedule(networkLibrary: String?, headers: Map<String, String>, id: String?, login: String?): ApolloResponse<UserScheduleQuery.Data> = withContext(Dispatchers.IO) {

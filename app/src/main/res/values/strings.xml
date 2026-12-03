@@ -1285,6 +1285,13 @@ Tap to search everywhere</string>
     <string name="toggle_chat_bar">Toggle chat input</string>
     <string name="toggle_chat">Toggle chat</string>
     <string name="viewer_list">Viewer list</string>
+    <string name="player_chat_rules">Chat Rules</string>
+    <string name="player_chat_rules_loading">Loading chat rules…</string>
+    <string name="player_chat_rules_empty">This channel hasn’t set any chat rules.</string>
+    <string name="player_chat_rules_load_failed">Chat rules couldn’t be loaded.</string>
+    <string name="player_chat_rules_retry">Try again</string>
+    <string name="player_chat_rules_close">Close chat rules</string>
+    <string name="player_chat_rules_acknowledge">Okay, Got It!</string>
     <string name="disconnect_chat">Disconnect from chat</string>
     <string name="volume">Volume</string>
     <string name="aspect_ratio">Aspect ratio</string>
