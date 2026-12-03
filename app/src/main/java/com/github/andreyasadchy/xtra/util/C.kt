@@ -407,6 +407,7 @@ object C {
     const val CHAT_HIGHLIGHT_REPLIES = "chat_highlight_replies"
     const val CHAT_HIGHLIGHT_MENTIONS = "chat_highlight_mentions"
     const val CHAT_HIGHLIGHT_MENTIONS_WITHOUT_AT = "chat_highlight_mentions_without_at"
+    const val CHAT_PIN_MENTIONS = "chat_pin_mentions"
     const val CHAT_HIGHLIGHT_COLOR = "chat_highlight_color"
     const val CHAT_SYSTEM_MESSAGE_EMOTES = "chat_system_message_emotes"
     const val CHAT_PROFILE_POPOUT_GESTURE = "chat_profile_popout_gesture"

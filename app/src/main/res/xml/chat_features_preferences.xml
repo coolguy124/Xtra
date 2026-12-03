@@ -12,6 +12,12 @@
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:defaultValue="true"
+            android:key="chat_pin_mentions"
+            android:summary="@string/chat_pin_mentions_summary"
+            android:title="@string/chat_pin_mentions"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:dependency="chat_highlight_mentions"
             android:key="chat_highlight_mentions_without_at"
             android:title="@string/chat_highlight_mentions_without_at"

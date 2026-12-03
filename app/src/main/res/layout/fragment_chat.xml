@@ -63,6 +63,8 @@
 
                 <include layout="@layout/view_pinned_chat_message" />
 
+                <include layout="@layout/view_pinned_mentions" />
+
                 <com.github.andreyasadchy.xtra.ui.chat.HappeningNowView
                     android:id="@+id/happeningNow"
                     android:layout_width="match_parent"
