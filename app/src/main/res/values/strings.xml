@@ -779,6 +779,12 @@ Metadata text</string>
     <string name="settings_package">Package</string>
     <string name="settings_mix_audio">Play audio while other apps are playing</string>
     <string name="settings_mix_audio_summary">Allow Xtra audio to continue while another app is playing audio.</string>
+    <string name="settings_playback_profile_title">Settings for</string>
+    <string name="settings_playback_profile_summary">Choose which profile to edit.</string>
+    <string name="settings_playback_profile_speakers">Speakers</string>
+    <string name="settings_playback_profile_headphones">Headphones</string>
+    <string name="settings_headphone_overrides_enabled">Use headphone settings</string>
+    <string name="settings_headphone_overrides_summary">Apply this profile automatically when headphones or Bluetooth audio are connected.</string>
     <string name="settings_keep_chat_background">Keep chat connected in background</string>
     <string name="settings_keep_chat_background_summary">Keeps chat live when you leave the player, using more battery and network data.</string>
     <string name="settings_proxy">Proxy</string>

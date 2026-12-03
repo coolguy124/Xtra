@@ -20,9 +20,15 @@
     <SwitchPreferenceCompat android:defaultValue="true" android:key="player_picture_in_picture" android:summary="@string/picture_in_picture_summary" android:title="@string/picture_in_picture" app:iconSpaceReserved="false" />
     <SwitchPreferenceCompat android:defaultValue="true" android:dependency="player_picture_in_picture" android:key="player_pip_chat" android:summary="@string/pip_chat_summary" android:title="@string/pip_chat" app:iconSpaceReserved="false" />
     <SwitchPreferenceCompat android:defaultValue="false" android:dependency="player_picture_in_picture" android:key="player_keep_playing_after_pip_closed" android:summary="@string/keep_playing_after_pip_closed_summary" android:title="@string/keep_playing_after_pip_closed" app:iconSpaceReserved="false" />
-    <SwitchPreferenceCompat android:defaultValue="true" android:key="settings_background_playback" android:summary="@string/settings_background_playback_summary" android:title="@string/settings_background_playback" app:iconSpaceReserved="false" />
-    <SwitchPreferenceCompat android:defaultValue="true" android:dependency="settings_background_playback" android:key="player_keep_playing_after_task_removed" android:summary="@string/keep_playing_after_task_removed_summary" android:title="@string/settings_continue_after_closing" app:iconSpaceReserved="false" />
-    <SwitchPreferenceCompat android:defaultValue="false" android:key="settings_mix_audio" android:summary="@string/settings_mix_audio_summary" android:title="@string/settings_mix_audio" app:iconSpaceReserved="false" />
+    <com.github.andreyasadchy.xtra.ui.settings.PlaybackOutputProfilePreference
+        android:key="playback_output_profile"
+        android:summary="@string/settings_playback_profile_summary"
+        android:title="@string/settings_playback_profile_title"
+        app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat android:defaultValue="true" android:key="settings_background_playback" android:layout="@layout/preference_playback_switch_multiline" android:persistent="false" android:summary="@string/settings_background_playback_summary" android:title="@string/settings_background_playback" app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat android:defaultValue="true" android:dependency="settings_background_playback" android:key="player_keep_playing_after_task_removed" android:layout="@layout/preference_playback_switch_multiline" android:persistent="false" android:summary="@string/keep_playing_after_task_removed_summary" android:title="@string/settings_continue_after_closing" app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat android:defaultValue="false" android:key="settings_mix_audio" android:layout="@layout/preference_playback_switch_multiline" android:persistent="false" android:summary="@string/settings_mix_audio_summary" android:title="@string/settings_mix_audio" app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat android:defaultValue="false" android:key="player_headphone_overrides_enabled" android:layout="@layout/preference_playback_switch_multiline" android:summary="@string/settings_headphone_overrides_summary" android:title="@string/settings_headphone_overrides_enabled" app:iconSpaceReserved="false" />
 
     <PreferenceCategory android:title="@string/settings_playback_behavior" app:iconSpaceReserved="false" />
     <SwitchPreferenceCompat android:defaultValue="true" android:key="player_avoid_ads" android:summary="@string/settings_alternate_streams_summary" android:title="@string/settings_alternate_streams" app:iconSpaceReserved="false" />

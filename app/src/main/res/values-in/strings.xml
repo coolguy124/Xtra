@@ -1553,4 +1553,10 @@
     <string name="player_qualities_load_failed">Opsi kualitas video tidak dapat dimuat.</string>
     <string name="channel_emotes">Saluran</string>
     <string name="channel_emotes_empty">Tidak ada emote yang tersedia di saluran ini.</string>
+    <string name="settings_playback_profile_title">Setelan untuk</string>
+    <string name="settings_playback_profile_summary">Pilih profil yang ingin diedit.</string>
+    <string name="settings_playback_profile_speakers">Speaker</string>
+    <string name="settings_playback_profile_headphones">Headphone</string>
+    <string name="settings_headphone_overrides_enabled">Gunakan setelan headphone</string>
+    <string name="settings_headphone_overrides_summary">Profil ini otomatis digunakan saat headphone atau audio Bluetooth tersambung.</string>
 </resources>

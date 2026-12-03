@@ -1552,4 +1552,10 @@
     <string name="player_qualities_load_failed">無法載入影片畫質選項。</string>
     <string name="channel_emotes">頻道</string>
     <string name="channel_emotes_empty">此頻道沒有可用的表情。</string>
+    <string name="settings_playback_profile_title">設定對象</string>
+    <string name="settings_playback_profile_summary">選擇要編輯的設定檔。</string>
+    <string name="settings_playback_profile_speakers">喇叭</string>
+    <string name="settings_playback_profile_headphones">耳機</string>
+    <string name="settings_headphone_overrides_enabled">使用耳機設定</string>
+    <string name="settings_headphone_overrides_summary">連接耳機或藍牙音訊時會自動套用此設定檔。</string>
 </resources>

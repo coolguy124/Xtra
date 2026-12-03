@@ -216,6 +216,7 @@ object SettingsIcons {
         "player_vaft_playback_priority" to R.drawable.ic_pref_tune,
         "player_hide_ads" to R.drawable.ic_pref_visibility_off,
         "settings_background_playback" to R.drawable.ic_pref_layers,
+        "player_headphone_overrides_enabled" to R.drawable.ic_pref_volume,
         "player_doubletap" to R.drawable.ic_settings_chat,
         "player_channel" to R.drawable.ic_pref_person,
         "player_viewerlist" to R.drawable.ic_pref_group,

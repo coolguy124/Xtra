@@ -39,6 +39,7 @@ import com.github.andreyasadchy.xtra.player.lowlatency.OkHttpDataSource
 import com.github.andreyasadchy.xtra.ui.common.logVideoSurfaceBinding
 import com.github.andreyasadchy.xtra.ui.player.TwitchVaftController
 import com.github.andreyasadchy.xtra.util.C
+import com.github.andreyasadchy.xtra.util.PlaybackAudioSettings
 import com.github.andreyasadchy.xtra.util.HttpProxyAddress
 import com.github.andreyasadchy.xtra.util.httpProxyEnabled
 import com.github.andreyasadchy.xtra.util.httpProxyHost
@@ -206,8 +207,8 @@ class MultiviewPlaybackCoordinator(
         }
         lifecycleStarted = false
         foreground = false
-        val keepAudioInBackground = allowBackground && applicationContext.prefs()
-            .getBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, true)
+        val keepAudioInBackground = allowBackground &&
+            PlaybackAudioSettings.current(applicationContext).backgroundPlaybackEnabled
         val canPlayInBackground = keepAudioInBackground && backgroundServicePrepared
         backgroundPlayback = canPlayInBackground
         slots.values.forEach { slot ->
@@ -984,7 +985,7 @@ class MultiviewPlaybackCoordinator(
 
     private fun maintainBackgroundPlaybackService() {
         val shouldPrepare = lifecycleStarted &&
-            applicationContext.prefs().getBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, true) &&
+            PlaybackAudioSettings.current(applicationContext).backgroundPlaybackEnabled &&
             slots.values.any { it.shouldPlay && configuredVolume(it) > 0f }
         if (!shouldPrepare) {
             backgroundServicePrepared = false

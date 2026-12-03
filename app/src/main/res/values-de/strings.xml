@@ -1552,4 +1552,10 @@
     <string name="player_qualities_load_failed">Videoqualitätsoptionen konnten nicht geladen werden.</string>
     <string name="channel_emotes">Kanal</string>
     <string name="channel_emotes_empty">Für diesen Kanal sind keine Emotes verfügbar.</string>
+    <string name="settings_playback_profile_title">Einstellungen für</string>
+    <string name="settings_playback_profile_summary">Wählen Sie das zu bearbeitende Profil.</string>
+    <string name="settings_playback_profile_speakers">Lautsprecher</string>
+    <string name="settings_playback_profile_headphones">Kopfhörer</string>
+    <string name="settings_headphone_overrides_enabled">Kopfhörereinstellungen verwenden</string>
+    <string name="settings_headphone_overrides_summary">Dieses Profil wird bei verbundenen Kopfhörern oder Bluetooth-Audio automatisch verwendet.</string>
 </resources>

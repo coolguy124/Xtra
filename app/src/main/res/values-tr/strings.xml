@@ -1553,4 +1553,10 @@
     <string name="player_qualities_load_failed">Video kalite seçenekleri yüklenemedi.</string>
     <string name="channel_emotes">Kanal</string>
     <string name="channel_emotes_empty">Bu kanalda kullanılabilir emote yok.</string>
+    <string name="settings_playback_profile_title">Şunun için ayarlar</string>
+    <string name="settings_playback_profile_summary">Düzenlemek için bir profil seçin.</string>
+    <string name="settings_playback_profile_speakers">Hoparlörler</string>
+    <string name="settings_playback_profile_headphones">Kulaklıklar</string>
+    <string name="settings_headphone_overrides_enabled">Kulaklık ayarlarını kullan</string>
+    <string name="settings_headphone_overrides_summary">Bu profil, kulaklık veya Bluetooth sesi bağlandığında otomatik uygulanır.</string>
 </resources>

@@ -81,6 +81,7 @@ import com.github.andreyasadchy.xtra.ui.player.clip.LiveClipBufferManager
 import com.github.andreyasadchy.xtra.player.hls.TwitchHlsPlaylistParserFactory
 import com.github.andreyasadchy.xtra.repository.preload.StreamPreloadPolicy
 import com.github.andreyasadchy.xtra.util.C
+import com.github.andreyasadchy.xtra.util.PlaybackAudioSettings
 import com.github.andreyasadchy.xtra.util.LivePlaybackSettings
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
@@ -5269,7 +5270,7 @@ class Media3Fragment : Media3PlayerFragment(), PlaybackVideoInfoHost, ClipEditor
             player?.pause()
             return
         }
-        if (!requireContext().prefs().getBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, true)) {
+        if (!PlaybackAudioSettings.current(requireContext()).backgroundPlaybackEnabled) {
             // The background transition would pause playback with this setting off,
             // so keep the explicit audio-only behavior for this action.
             startAudioOnly()
@@ -6166,7 +6167,7 @@ class Media3Fragment : Media3PlayerFragment(), PlaybackVideoInfoHost, ClipEditor
                         viewModel.usingProxy = false
                     }
                     var suppressVideoInBackground = false
-                    if (requireContext().prefs().getBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, true)) {
+                    if (PlaybackAudioSettings.current(requireContext()).backgroundPlaybackEnabled) {
                         val keepLiveStreamTrack = videoType == STREAM &&
                             player.currentMediaItem?.liveConfiguration?.targetOffsetMs
                                 ?.let { it != Media3C.TIME_UNSET } == true

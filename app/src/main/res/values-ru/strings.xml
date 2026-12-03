@@ -1552,4 +1552,10 @@
     <string name="player_qualities_load_failed">Не удалось загрузить варианты качества видео.</string>
     <string name="channel_emotes">Канал</string>
     <string name="channel_emotes_empty">Для этого канала нет доступных эмотов.</string>
+    <string name="settings_playback_profile_title">Настройки для</string>
+    <string name="settings_playback_profile_summary">Выберите профиль для редактирования.</string>
+    <string name="settings_playback_profile_speakers">Динамики</string>
+    <string name="settings_playback_profile_headphones">Наушники</string>
+    <string name="settings_headphone_overrides_enabled">Использовать настройки наушников</string>
+    <string name="settings_headphone_overrides_summary">Этот профиль автоматически применяется при подключении наушников или Bluetooth-аудио.</string>
 </resources>
