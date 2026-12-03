@@ -2,6 +2,8 @@ package com.github.andreyasadchy.xtra.ui.chat.v2
 
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatAutoModStatus
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatEvent
+import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessage
+import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageId
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageKind
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatSegment
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatSessionKey
@@ -22,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class ChatAutoModEventTest {
     @Test
@@ -132,6 +135,50 @@ class ChatAutoModEventTest {
             assertEquals(ChatMessageKind.CHAT, messages.single().kind)
         } finally {
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun senderAutoModEventReplacesTheLocalRejectionFallback() = runBlocking {
+        listOf(
+            "automod_held" to "Your message has been held for review by Automod.",
+            "msg_rejected" to "Hey! Your message is being checked by mods and has not been sent.",
+        ).forEachIndexed { index, (noticeType, noticeText) ->
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val store = ChatTimelineStore(scope)
+            val processor = ChatEventProcessor(scope, store)
+            val key = ChatSessionKey("channel", 3L + index)
+            try {
+                processor.activate(key)
+                val timestampMs = Instant.parse(TIMESTAMP).toEpochMilli()
+                val notice = ChatMessage(
+                    id = ChatMessageId("local-notice-$noticeType"),
+                    channelId = "channel",
+                    timestampMs = timestampMs,
+                    user = null,
+                    badges = emptyList(),
+                    segments = emptyList(),
+                    kind = ChatMessageKind.NOTICE,
+                    systemText = noticeText,
+                    noticeType = noticeType,
+                )
+                processor.submit(key, ChatEvent.Notice(notice, notice.id.value, timestampMs))
+                val held = checkNotNull(TwitchChatEventParser.fromEventSubAutoModHold(autoModEvent(), TIMESTAMP))
+                processor.submit(key, held)
+
+                val messages = store.snapshot()
+                assertEquals(1, messages.size)
+                assertEquals(ChatAutoModStatus.HELD, messages.single().autoModStatus)
+                assertEquals("This is my message", messages.single().rawText)
+
+                val lateNotice = notice.copy(id = ChatMessageId("late-notice-$noticeType"), timestampMs = timestampMs + 1_000)
+                processor.submit(key, ChatEvent.Notice(lateNotice, lateNotice.id.value, lateNotice.timestampMs))
+                val afterLateNotice = store.snapshot()
+                assertEquals(1, afterLateNotice.size)
+                assertEquals(ChatAutoModStatus.HELD, afterLateNotice.single().autoModStatus)
+            } finally {
+                scope.cancel()
+            }
         }
     }
 

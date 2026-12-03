@@ -53,6 +53,7 @@ import com.github.andreyasadchy.xtra.util.prefs
 import com.google.android.material.color.MaterialColors
 import androidx.core.view.WindowCompat
 import androidx.core.view.ViewCompat
+import java.time.Instant
 import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -555,6 +556,7 @@ class ChatEventFixtureActivity : AppCompatActivity() {
         val processor = ChatEventProcessor(fixtureScope, timeline)
         val session = ChatSessionKey("fixture-channel", generation = 2L)
         val timestamp = "2026-12-03T12:00:00Z"
+        val timestampMs = Instant.parse(timestamp).toEpochMilli()
         processor.activate(session)
 
         fun event(id: String, text: String, status: String? = null) = JSONObject(
@@ -616,7 +618,30 @@ class ChatEventFixtureActivity : AppCompatActivity() {
             timestamp,
         )
 
+        val localFallbackNotice = ChatMessage(
+            id = ChatMessageId("local-automod-fallback"),
+            channelId = "fixture-channel",
+            timestampMs = timestampMs,
+            user = null,
+            badges = emptyList(),
+            segments = emptyList(),
+            kind = ChatMessageKind.NOTICE,
+            systemText = "Your message has been held for review by Automod.",
+            noticeType = "automod_held",
+        )
+        processor.submit(
+            session,
+            ChatEvent.Notice(localFallbackNotice, localFallbackNotice.id.value, timestampMs),
+        )
         processor.submit(session, held)
+        val lateFallbackNotice = localFallbackNotice.copy(
+            id = ChatMessageId("local-automod-fallback-late"),
+            timestampMs = timestampMs + 1_000,
+        )
+        processor.submit(
+            session,
+            ChatEvent.Notice(lateFallbackNotice, lateFallbackNotice.id.value, lateFallbackNotice.timestampMs),
+        )
         processor.submit(session, denied)
         processor.submit(session, approvedHold)
         processor.submit(session, approved)
