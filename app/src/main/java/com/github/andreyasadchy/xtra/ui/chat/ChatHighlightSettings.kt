@@ -132,3 +132,17 @@ internal fun shouldHighlightV2ChatMessage(
         .any { containsChatViewerMention(it.text, settings.mentionMatcher) }
     return reply || structuredMention || textMention
 }
+
+/** Mention detection for pinning is independent of whether highlight coloring is enabled. */
+internal fun isChatViewerMention(
+    message: ChatMessage,
+    settings: ChatHighlightSettings,
+): Boolean {
+    if (message.kind != com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageKind.CHAT &&
+        message.kind != com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageKind.ACTION
+    ) return false
+    return shouldHighlightV2ChatMessage(
+        message,
+        settings.copy(highlightReplies = false, highlightMentions = true),
+    )
+}

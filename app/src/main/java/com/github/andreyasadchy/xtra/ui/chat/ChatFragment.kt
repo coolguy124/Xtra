@@ -64,6 +64,7 @@ import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.XtraApp
 import com.github.andreyasadchy.xtra.databinding.FragmentChatBinding
 import com.github.andreyasadchy.xtra.databinding.ViewPinnedChatMessageBinding
+import com.github.andreyasadchy.xtra.databinding.ViewPinnedMentionsBinding
 import com.github.andreyasadchy.xtra.model.chat.Badge
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
 import com.github.andreyasadchy.xtra.model.chat.ChatIdentityState
@@ -197,6 +198,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
 
     private var _binding: FragmentChatBinding? = null
     private var pinnedMessageBinding: ViewPinnedChatMessageBinding? = null
+    private val pinnedChatMentionsController = PinnedChatMentionsController()
     private val binding get() = _binding!!
     private val viewModel: ChatViewModel by viewModels { ChatViewModelFactory }
     private var pendingStreamIdUpdate: String? = null
@@ -247,6 +249,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     private var chatIdentityBadgeRequest: Disposable? = null
     private var chatIdentityBadgeUrl: String? = null
     private var anonymousModePreferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var pinnedMentionsPreferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var anonymousModeActive = false
     private var composerOverlayState: ComposerOverlayState? = null
     private var pendingComposerText: String? = null
@@ -450,6 +453,12 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         pinnedMessageBinding = ViewPinnedChatMessageBinding.bind(
             _binding!!.root.findViewById(R.id.pinnedMessageOverlay),
         )
+        pinnedChatMentionsController.attach(
+            requireContext(),
+            ViewPinnedMentionsBinding.bind(
+                _binding!!.root.findViewById(R.id.pinnedMentionsOverlay),
+            ),
+        )
         return binding.root
     }
 
@@ -554,10 +563,18 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         anonymousModePreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == C.CHAT_ANONYMOUS_MODE && isAdded) applyAnonymousModeChange()
         }.also { requireContext().prefs().registerOnSharedPreferenceChangeListener(it) }
+        pinnedMentionsPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == C.CHAT_PIN_MENTIONS && isAdded) {
+                pinnedChatMentionsController.onPinSettingChanged(
+                    requireContext().prefs().getBoolean(C.CHAT_PIN_MENTIONS, true),
+                )
+            }
+        }.also { requireContext().prefs().registerOnSharedPreferenceChangeListener(it) }
         chatV2ViewportState = restoreChatV2ViewportState(savedInstanceState)
         useChatV2 = false
         seenPinnedMessageId = savedInstanceState?.getString(KEY_SEEN_PINNED_MESSAGE_ID)
         displayedPinnedMessageId = savedInstanceState?.getString(KEY_DISPLAYED_PINNED_MESSAGE_ID)
+        pinnedChatMentionsController.restore(savedInstanceState)
         pinnedMessageMinimized = savedInstanceState?.getBoolean(KEY_PINNED_MESSAGE_MINIMIZED) ?: false
         pinnedExpansionChangedByUser = savedInstanceState?.getBoolean(KEY_PINNED_EXPANSION_CHANGED_BY_USER) ?: false
         val dropCalloutPreferences = requireContext().prefs()
@@ -2092,10 +2109,15 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         val availableWidth = container.width - container.paddingLeft - container.paddingRight
         if (availableWidth <= 0) return
         val width = availableWidth
-        val layoutParams = pinnedBinding.pinnedMessageOverlay.layoutParams ?: return
-        if (layoutParams.width != width) {
-            pinnedBinding.pinnedMessageOverlay.updateLayoutParams<ViewGroup.LayoutParams> {
-                this.width = width
+        listOfNotNull(
+            pinnedBinding.pinnedMessageOverlay,
+            pinnedChatMentionsController.overlayView,
+        ).forEach { overlay ->
+            val layoutParams = overlay.layoutParams ?: return@forEach
+            if (layoutParams.width != width) {
+                overlay.updateLayoutParams<ViewGroup.LayoutParams> {
+                    this.width = width
+                }
             }
         }
     }
@@ -3872,6 +3894,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         evictedHeadCount: Int?,
         appendedCount: Int?,
     ) {
+        pinnedChatMentionsController.onChatMessages(messages, appendedCount)
         viewModel.reconcileV2ChatUsers(messages, evictedHeadCount, appendedCount)
         if (selectedV2Message != null) {
             val legacyMessages = messages.map(::v2MessageToLegacy)
@@ -4436,6 +4459,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         outState.putString(KEY_DISPLAYED_PINNED_MESSAGE_ID, displayedPinnedMessageId)
         outState.putBoolean(KEY_PINNED_MESSAGE_MINIMIZED, pinnedMessageMinimized)
         outState.putBoolean(KEY_PINNED_EXPANSION_CHANGED_BY_USER, pinnedExpansionChangedByUser)
+        pinnedChatMentionsController.save(outState)
         outState.putBoolean(KEY_DROP_CALLOUT_MINIMIZED, dropCalloutMinimized)
         super.onSaveInstanceState(outState)
     }
@@ -4446,6 +4470,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         pinnedMessageTimerJob?.cancel()
         pinnedMessageTimerJob = null
         pinnedMessageBinding = null
+        pinnedChatMentionsController.detach()
         captureActiveOverlayState()
         chatV2ViewportState = chatV2Renderer?.state ?: chatV2ViewportState
         chatV2Renderer?.detach()
@@ -4486,6 +4511,10 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             requireContext().prefs().unregisterOnSharedPreferenceChangeListener(listener)
         }
         anonymousModePreferenceListener = null
+        pinnedMentionsPreferenceListener?.let { listener ->
+            requireContext().prefs().unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        pinnedMentionsPreferenceListener = null
         autoCompleteAdapter?.dispose()
         autoCompleteAdapter = null
         chatInputEmoteRenderer?.dispose()

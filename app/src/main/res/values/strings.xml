@@ -2018,6 +2018,24 @@ Tap to search everywhere</string>
     <string name="chat_message_highlights">Message highlights</string>
     <string name="chat_highlight_replies">Highlight replies to me</string>
     <string name="chat_highlight_mentions">Highlight mentions of me</string>
+    <string name="chat_pin_mentions">Pin mentions</string>
+    <string name="chat_pin_mentions_summary">Keep new mentions at the top of chat until you mark or dismiss them.</string>
+    <string name="chat_pinned_mentions_title">Mentions</string>
+    <plurals name="chat_pinned_mentions_count">
+        <item quantity="one">(%d)</item>
+        <item quantity="other">(%d)</item>
+    </plurals>
+    <plurals name="chat_pinned_mentions_show_more">
+        <item quantity="one">Show %d more</item>
+        <item quantity="other">Show %d more</item>
+    </plurals>
+    <string name="chat_pinned_mentions_show_less">Show fewer</string>
+    <string name="chat_pinned_mentions_mark_all_seen">Mark all mentions as seen</string>
+    <string name="chat_pinned_mention_dismiss">Dismiss mention</string>
+    <string name="chat_pinned_mention_dismiss_from">Dismiss mention from %1$s</string>
+    <string name="chat_pinned_mention_dismissed">Mention dismissed</string>
+    <string name="chat_pinned_mentions_seen">Mentions marked as seen</string>
+    <string name="chat_pinned_mentions_undo">Undo</string>
     <string name="chat_highlight_mentions_without_at">Match mentions without @</string>
     <string name="chat_highlight_color">Highlight color</string>
     <string name="chat_highlight_color_summary">Enter #RRGGBB for the default translucent highlight, or #AARRGGBB to set opacity.</string>

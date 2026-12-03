@@ -960,6 +960,20 @@ INTENTIONAL_FALLBACK_RESOURCES = {
     "statistics_chart_selected_description_singular",
     "statistics_detail_summary_singular",
     "statistics_detail_sessions_singular",
+    # Pinned mention controls ship with the default English wording until
+    # their translations are reviewed by native speakers.
+    "chat_pin_mentions",
+    "chat_pin_mentions_summary",
+    "chat_pinned_mentions_title",
+    "chat_pinned_mentions_count",
+    "chat_pinned_mentions_show_more",
+    "chat_pinned_mentions_show_less",
+    "chat_pinned_mentions_mark_all_seen",
+    "chat_pinned_mention_dismiss",
+    "chat_pinned_mention_dismiss_from",
+    "chat_pinned_mention_dismissed",
+    "chat_pinned_mentions_seen",
+    "chat_pinned_mentions_undo",
 }
 
 
