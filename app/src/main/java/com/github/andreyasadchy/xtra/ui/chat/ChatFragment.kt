@@ -256,7 +256,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     private var composerSubmissionInProgress = false
     private var moderatorActionInFlight = false
     private var compactPickerPreferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-    private var chatEdgePaddingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var chatPreferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var pendingChatSendResult: ChatSendResult? = null
 
     private data class ComposerRestoreState(
@@ -552,14 +552,16 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         applyPipChrome()
         // Settings opens over a player that is never paused, so onResume would not
         // pick up a changed edge padding until the player is reopened.
-        chatEdgePaddingListener?.let { requireContext().prefs().unregisterOnSharedPreferenceChangeListener(it) }
-        chatEdgePaddingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        chatPreferenceListener?.let { requireContext().prefs().unregisterOnSharedPreferenceChangeListener(it) }
+        chatPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == C.CHAT_SEND_ON_ENTER && isAdded) updateChatEditorImeAction()
             if ((key == C.CHAT_EDGE_PADDING || key == C.CHAT_TRANSLATION_ITALIC ||
                     key == C.CHAT_TRANSLATION_TEXT_COLOR) && isAdded
             ) {
                 chatV2Renderer?.refreshStyle(resolveCurrentChatRenderStyle())
             }
         }.also { requireContext().prefs().registerOnSharedPreferenceChangeListener(it) }
+        updateChatEditorImeAction()
         anonymousModePreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == C.CHAT_ANONYMOUS_MODE && isAdded) applyAnonymousModeChange()
         }.also { requireContext().prefs().registerOnSharedPreferenceChangeListener(it) }
@@ -1326,24 +1328,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         updateCommandRecommendations()
                         if (emoteRecommendationsEnabled || usernameRecommendationsEnabled) updateRecommendationInput()
                         editText.setTokenizer(SpaceTokenizer())
-                        editText.setOnKeyListener { _, keyCode, event ->
-                            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
-                                val sent = sendMessage()
-                                sent || viewModel.isSlowModeBlocked()
-                            } else {
-                                false
-                            }
-                        }
-                        editText.setOnEditorActionListener { _, actionId, event ->
-                            if (actionId == EditorInfo.IME_ACTION_SEND ||
-                                event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                            ) {
-                                val sent = sendMessage()
-                                sent || viewModel.isSlowModeBlocked()
-                            } else {
-                                false
-                            }
-                        }
+                        configureEnterToSendAction(editText) { sendMessage() }
                         clear.setOnClickListener {
                             val text = editText.text.toString().trimEnd()
                             editText.setText(text.substring(0, max(text.lastIndexOf(' '), 0)))
@@ -2267,6 +2252,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
 
     override fun onResume() {
         super.onResume()
+        updateChatEditorImeAction()
         applyChatBackgroundAppearance()
         chatV2Renderer?.refreshStyle(resolveCurrentChatRenderStyle())
         if (chatV2RendererVisible) chatV2Renderer?.setVisible(true)
@@ -2869,23 +2855,50 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         with(binding) {
             replyView.visibility = View.GONE
             send.setOnClickListener { sendMessage() }
-            editText.setOnKeyListener { _, keyCode, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
-                    val sent = sendMessage()
-                    sent || viewModel.isSlowModeBlocked()
-                } else {
-                    false
-                }
+            configureEnterToSendAction(editText) { sendMessage() }
+        }
+    }
+
+    private fun isChatSendOnEnterEnabled(): Boolean =
+        requireContext().prefs().getBoolean(C.CHAT_SEND_ON_ENTER, true)
+
+    private fun updateChatEditorImeAction() {
+        val editText = _binding?.editText ?: return
+        val action = if (isChatSendOnEnterEnabled()) EditorInfo.IME_ACTION_SEND else EditorInfo.IME_ACTION_NONE
+        val flags = editText.imeOptions and EditorInfo.IME_MASK_ACTION.inv()
+        val imeOptions = flags or action
+        if (editText.imeOptions == imeOptions) return
+        editText.imeOptions = imeOptions
+        if (editText.hasFocus()) {
+            (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .restartInput(editText)
+        }
+    }
+
+    private fun configureEnterToSendAction(editText: TextView, sendMessage: () -> Boolean) {
+        editText.setOnKeyListener { _, keyCode, event ->
+            if (keyCode != KeyEvent.KEYCODE_ENTER) {
+                false
+            } else if (!isChatSendOnEnterEnabled()) {
+                true
+            } else if (event.action == KeyEvent.ACTION_DOWN) {
+                sendMessage() || viewModel.isSlowModeBlocked()
+            } else {
+                false
             }
-            editText.setOnEditorActionListener { _, actionId, event ->
-                if (actionId == EditorInfo.IME_ACTION_SEND ||
-                    event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                ) {
-                    val sent = sendMessage()
-                    sent || viewModel.isSlowModeBlocked()
-                } else {
-                    false
-                }
+        }
+        editText.setOnEditorActionListener { _, actionId, event ->
+            val sendOnEnter = isChatSendOnEnterEnabled()
+            val isSendAction = actionId == EditorInfo.IME_ACTION_SEND
+            val isEnterKeyDown = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            val isDisabledEnterAction = !sendOnEnter &&
+                (actionId == EditorInfo.IME_ACTION_NONE || actionId == EditorInfo.IME_ACTION_UNSPECIFIED)
+            if (!isSendAction && !isEnterKeyDown && !isDisabledEnterAction) {
+                false
+            } else if (!sendOnEnter) {
+                true
+            } else {
+                sendMessage() || viewModel.isSlowModeBlocked()
             }
         }
     }
@@ -4254,24 +4267,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             }
             replyClose.setOnClickListener { resetMessageComposerAction() }
             send.setOnClickListener { sendMessage(state.replyId) }
-            editText.setOnKeyListener { _, keyCode, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
-                    val sent = sendMessage(state.replyId)
-                    sent || viewModel.isSlowModeBlocked()
-                } else {
-                    false
-                }
-            }
-            editText.setOnEditorActionListener { _, actionId, event ->
-                if (actionId == EditorInfo.IME_ACTION_SEND ||
-                    event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                ) {
-                    val sent = sendMessage(state.replyId)
-                    sent || viewModel.isSlowModeBlocked()
-                } else {
-                    false
-                }
-            }
+            configureEnterToSendAction(editText) { sendMessage(state.replyId) }
             editText.requestFocus()
             WindowCompat.getInsetsController(this@ChatFragment.requireActivity().window, editText)
                 .show(WindowInsetsCompat.Type.ime())
@@ -4507,10 +4503,10 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             requireContext().prefs().unregisterOnSharedPreferenceChangeListener(listener)
         }
         compactPickerPreferenceListener = null
-        chatEdgePaddingListener?.let { listener ->
+        chatPreferenceListener?.let { listener ->
             requireContext().prefs().unregisterOnSharedPreferenceChangeListener(listener)
         }
-        chatEdgePaddingListener = null
+        chatPreferenceListener = null
         anonymousModePreferenceListener?.let { listener ->
             requireContext().prefs().unregisterOnSharedPreferenceChangeListener(listener)
         }
