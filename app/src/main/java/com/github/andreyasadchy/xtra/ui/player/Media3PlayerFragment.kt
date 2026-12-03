@@ -63,6 +63,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import androidx.media3.session.MediaController
 import androidx.media3.common.C as Media3C
 import androidx.media3.common.PlaybackException
@@ -147,6 +148,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -159,6 +161,8 @@ import kotlin.time.Instant
  */
 @OptIn(UnstableApi::class)
 abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment.OnSortOptionChanged, RadioButtonDialogFragment.HeaderProvider, RadioButtonDialogFragment.OnRetryOptions, TvRemoteKeyHandler {
+
+    private enum class ChatRulesLoadState { IDLE, LOADING, LOADED, FAILED }
 
     private var _binding: FragmentPlayerBinding? = null
     private var qualityLabelSingleLine: Boolean? = null
@@ -183,6 +187,12 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
     private var pipAspectRatio: Rational? = null
     private var pipSourceRectHint: Rect? = null
     private var pipChatPreferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var channelChatRules: List<String> = emptyList()
+    private var chatRulesLoadState = ChatRulesLoadState.IDLE
+    private var chatRulesLoadJob: Job? = null
+    private var chatRulesChannelKey: String? = null
+    private var autoShowChatRulesForChannel = false
+    private var autoChatRulesDialogQueued = false
     private var isKeyboardShown = false
     private var resizeMode = 0
     private var videoAspectRatio = 16f / 9f
@@ -722,6 +732,7 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
             if (key == C.PLAYER_PIP_CHAT) refreshPipParams()
         }.also { requireContext().prefs().registerOnSharedPreferenceChangeListener(it) }
         if (videoType == STREAM) {
+            prepareChannelChatRules()
             viewLifecycleOwner.lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     combine(viewModel.waitingForLiveStream, viewModel.streamOfflineImage) { waiting, image ->
@@ -3152,6 +3163,172 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
         requireArguments().getString(KEY_CHANNEL_LOGIN)?.let { login ->
             PlayerViewerListDialog.newInstance(login).show(childFragmentManager, "closeOnPip")
         }
+    }
+
+    fun showChatRules() {
+        if (!isAdded || childFragmentManager.isStateSaved) return
+        val existing = childFragmentManager.findFragmentByTag(CHAT_RULES_DIALOG_TAG)
+            as? PlayerChatRulesDialogFragment
+        if (existing == null) {
+            newChatRulesDialog().show(
+                childFragmentManager,
+                CHAT_RULES_DIALOG_TAG,
+            )
+        }
+        if (channelChatRules.isNotEmpty()) markChatRulesSeen()
+        renderChatRulesDialog()
+        when (chatRulesLoadState) {
+            ChatRulesLoadState.IDLE -> loadChannelChatRules(force = false)
+            ChatRulesLoadState.FAILED -> loadChannelChatRules(force = true)
+            ChatRulesLoadState.LOADING, ChatRulesLoadState.LOADED -> Unit
+        }
+    }
+
+    fun retryChatRules() {
+        if (chatRulesLoadState != ChatRulesLoadState.LOADING) {
+            loadChannelChatRules(force = true)
+        }
+    }
+
+    internal fun shouldShowChatRulesMenu(): Boolean {
+        val hasChannelLogin = !requireArguments().getString(KEY_CHANNEL_LOGIN).isNullOrBlank()
+        return hasChannelLogin &&
+            (chatRulesLoadState != ChatRulesLoadState.LOADED || channelChatRules.isNotEmpty())
+    }
+
+    internal fun renderChatRulesDialog() {
+        updateChatRulesMenu()
+        val dialog = childFragmentManager.findFragmentByTag(CHAT_RULES_DIALOG_TAG)
+            as? PlayerChatRulesDialogFragment ?: return
+        dialog.render(
+            rules = channelChatRules,
+            isLoading = chatRulesLoadState == ChatRulesLoadState.LOADING || chatRulesLoadState == ChatRulesLoadState.IDLE,
+            hasError = chatRulesLoadState == ChatRulesLoadState.FAILED,
+            isLoaded = chatRulesLoadState == ChatRulesLoadState.LOADED,
+        )
+    }
+
+    private fun updateChatRulesMenu() {
+        (childFragmentManager.findFragmentByTag("closeOnPip") as? PlayerSettingsDialog)
+            ?.setChatRulesMenuVisible(shouldShowChatRulesMenu())
+    }
+
+    private fun newChatRulesDialog() = PlayerChatRulesDialogFragment.newInstance(
+        channelLogin = requireArguments().getString(KEY_CHANNEL_LOGIN).orEmpty(),
+        channelImage = requireArguments().getString(KEY_CHANNEL_IMAGE),
+    )
+
+    private fun prepareChannelChatRules() {
+        val login = requireArguments().getString(KEY_CHANNEL_LOGIN)?.trim()?.takeIf(String::isNotEmpty)
+            ?: return
+        val channelId = requireArguments().getString(KEY_CHANNEL_ID)?.trim()?.takeIf(String::isNotEmpty)
+        val key = channelId?.let { "id:$it" } ?: "login:${login.lowercase(Locale.ROOT)}"
+        if (chatRulesChannelKey != key) {
+            chatRulesLoadJob?.cancel()
+            channelChatRules = emptyList()
+            chatRulesLoadState = ChatRulesLoadState.IDLE
+            autoChatRulesDialogQueued = false
+            chatRulesChannelKey = key
+        }
+        autoShowChatRulesForChannel = !hasSeenChatRules()
+        when (chatRulesLoadState) {
+            ChatRulesLoadState.IDLE -> loadChannelChatRules(force = false)
+            ChatRulesLoadState.LOADED -> maybeShowAutoChatRules()
+            ChatRulesLoadState.FAILED -> loadChannelChatRules(force = true)
+            ChatRulesLoadState.LOADING -> Unit
+        }
+    }
+
+    private fun loadChannelChatRules(force: Boolean) {
+        if (chatRulesLoadJob?.isActive == true) return
+        if (!force && chatRulesLoadState == ChatRulesLoadState.LOADED) {
+            maybeShowAutoChatRules()
+            return
+        }
+        val login = requireArguments().getString(KEY_CHANNEL_LOGIN)?.trim()?.takeIf(String::isNotEmpty)
+            ?: return
+        chatRulesLoadState = ChatRulesLoadState.LOADING
+        renderChatRulesDialog()
+        chatRulesLoadJob = lifecycleScope.launch {
+            try {
+                val response = xtraModule.graphQLRepository.loadQueryUserChatRules(
+                    networkLibrary = requireContext().prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
+                    headers = TwitchApiHelper.getGQLHeaders(requireContext(), includeToken = false),
+                    login = login,
+                )
+                if (!response.errors.isNullOrEmpty()) {
+                    throw IllegalStateException("Twitch returned a GraphQL error")
+                }
+                val user = response.data?.user
+                    ?: throw IllegalStateException("Twitch returned no channel data")
+                channelChatRules = user.chatSettings?.rules.orEmpty()
+                    .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                chatRulesLoadState = ChatRulesLoadState.LOADED
+                renderChatRulesDialog()
+                if (channelChatRules.isNotEmpty()) {
+                    if (childFragmentManager.findFragmentByTag(CHAT_RULES_DIALOG_TAG) != null) {
+                        markChatRulesSeen()
+                    } else {
+                        maybeShowAutoChatRules()
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                chatRulesLoadState = ChatRulesLoadState.FAILED
+                renderChatRulesDialog()
+                Log.w("PlayerChatRules", "Could not load channel chat rules", error)
+            }
+        }
+    }
+
+    private fun maybeShowAutoChatRules() {
+        if (!autoShowChatRulesForChannel || channelChatRules.isEmpty() || autoChatRulesDialogQueued) return
+        if (hasSeenChatRules()) {
+            autoShowChatRulesForChannel = false
+            return
+        }
+        if (childFragmentManager.findFragmentByTag(CHAT_RULES_DIALOG_TAG) != null) {
+            markChatRulesSeen()
+            renderChatRulesDialog()
+            return
+        }
+        autoChatRulesDialogQueued = true
+        lifecycleScope.launch {
+            try {
+                lifecycle.withResumed {
+                    if (!isAdded || childFragmentManager.isStateSaved || channelChatRules.isEmpty()) return@withResumed
+                    if (childFragmentManager.findFragmentByTag(CHAT_RULES_DIALOG_TAG) == null) {
+                        (childFragmentManager.findFragmentByTag("closeOnPip") as? PlayerSettingsDialog)
+                            ?.dismiss()
+                        newChatRulesDialog().show(
+                            childFragmentManager,
+                            CHAT_RULES_DIALOG_TAG,
+                        )
+                    }
+                    markChatRulesSeen()
+                    renderChatRulesDialog()
+                }
+            } finally {
+                autoChatRulesDialogQueued = false
+            }
+        }
+    }
+
+    private fun hasSeenChatRules(): Boolean {
+        val key = chatRulesChannelKey ?: return true
+        return key in requireContext().prefs()
+            .getStringSet(C.PLAYER_CHAT_RULES_SEEN, emptySet()).orEmpty()
+    }
+
+    private fun markChatRulesSeen() {
+        val key = chatRulesChannelKey ?: return
+        val preferences = requireContext().prefs()
+        val seen = preferences.getStringSet(C.PLAYER_CHAT_RULES_SEEN, emptySet()).orEmpty().toMutableSet()
+        if (seen.add(key)) {
+            preferences.edit { putStringSet(C.PLAYER_CHAT_RULES_SEEN, seen) }
+        }
+        autoShowChatRulesForChannel = false
     }
 
     private fun openChannel() {
@@ -5630,6 +5807,7 @@ abstract class Media3PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFr
     }
 
     companion object {
+        private const val CHAT_RULES_DIALOG_TAG = "playerChatRules"
         private const val LIVE_DOT_MUTED_TAG = "live_dot_muted"
         // A 16:9 video takes 56% of this window, leaving the rest for compact chat.
         private val PIP_CHAT_ASPECT_RATIO = Rational(1, 1)

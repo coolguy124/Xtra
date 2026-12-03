@@ -61,6 +61,10 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
     private var _binding: PlayerSettingsBinding? = null
     private val binding get() = _binding!!
 
+    internal fun setChatRulesMenuVisible(isVisible: Boolean) {
+        _binding?.menuChatRules?.isVisible = isVisible
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = PlayerSettingsBinding.inflate(inflater, container, false)
         return binding.root
@@ -243,6 +247,13 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
                     menuViewerList.setOnClickListener {
                         (parentFragment as? Media3PlayerFragment)?.openViewerList()
                         dismiss()
+                    }
+                }
+                if (media3Parent != null) {
+                    menuChatRules.isVisible = media3Parent.shouldShowChatRulesMenu()
+                    menuChatRules.setOnClickListener {
+                        dismiss()
+                        media3Parent.showChatRules()
                     }
                 }
                 if (parentFragment is Media3PlayerFragment &&

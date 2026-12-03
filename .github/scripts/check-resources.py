@@ -836,6 +836,15 @@ INTENTIONAL_FALLBACK_RESOURCES = {
     "settings_help_about_summary",
     "settings_hud_playback_timeline",
     "settings_hud_playback_timeline_fixed",
+    # Player chat rules use default English copy until the dialog is reviewed
+    # by native speakers.
+    "player_chat_rules",
+    "player_chat_rules_loading",
+    "player_chat_rules_empty",
+    "player_chat_rules_load_failed",
+    "player_chat_rules_retry",
+    "player_chat_rules_close",
+    "player_chat_rules_acknowledge",
     "settings_network_proxy",
     "settings_network_proxy_summary",
     "settings_section_advanced_tools",
