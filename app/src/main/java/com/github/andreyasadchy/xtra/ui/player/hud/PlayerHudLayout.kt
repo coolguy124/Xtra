@@ -1911,7 +1911,7 @@ class PlayerHudLayout @JvmOverloads constructor(
         playing?.updateLayoutParams<LinearLayout.LayoutParams> {
             width = ViewGroup.LayoutParams.WRAP_CONTENT
             weight = 0f
-            marginEnd = ((if (compact) 1f else 2f) * density).roundToInt()
+            marginEnd = (4f * density).roundToInt()
         }
         category?.updateLayoutParams<LinearLayout.LayoutParams> {
             width = ViewGroup.LayoutParams.WRAP_CONTENT
