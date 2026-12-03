@@ -1557,4 +1557,10 @@
     <string name="player_qualities_load_failed">No se pudieron cargar las opciones de calidad del video.</string>
     <string name="channel_emotes">Canal</string>
     <string name="channel_emotes_empty">Este canal no tiene emotes disponibles.</string>
+    <string name="settings_playback_profile_title">Ajustes para</string>
+    <string name="settings_playback_profile_summary">Elige el perfil que quieres editar.</string>
+    <string name="settings_playback_profile_speakers">Altavoces</string>
+    <string name="settings_playback_profile_headphones">Auriculares</string>
+    <string name="settings_headphone_overrides_enabled">Usar ajustes de auriculares</string>
+    <string name="settings_headphone_overrides_summary">Este perfil se aplica automáticamente cuando se conectan auriculares o audio Bluetooth.</string>
 </resources>

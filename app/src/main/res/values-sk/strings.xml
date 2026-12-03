@@ -1575,4 +1575,10 @@
     <string name="player_qualities_load_failed">Nepodarilo sa načítať možnosti kvality videa.</string>
     <string name="channel_emotes">Kanál</string>
     <string name="channel_emotes_empty">Tento kanál nemá dostupné žiadne emoty.</string>
+    <string name="settings_playback_profile_title">Nastavenia pre</string>
+    <string name="settings_playback_profile_summary">Vyberte profil na úpravu.</string>
+    <string name="settings_playback_profile_speakers">Reproduktory</string>
+    <string name="settings_playback_profile_headphones">Slúchadlá</string>
+    <string name="settings_headphone_overrides_enabled">Používať nastavenia slúchadiel</string>
+    <string name="settings_headphone_overrides_summary">Tento profil sa automaticky použije pri pripojení slúchadiel alebo Bluetooth zvuku.</string>
 </resources>

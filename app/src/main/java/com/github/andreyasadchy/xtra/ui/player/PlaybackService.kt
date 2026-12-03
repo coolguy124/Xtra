@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.media.audiofx.DynamicsProcessing
@@ -97,6 +100,7 @@ import com.github.andreyasadchy.xtra.ui.player.clip.HlsClipSnapshotMapper
 import com.github.andreyasadchy.xtra.ui.player.clip.LiveClipBufferManager
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.util.C
+import com.github.andreyasadchy.xtra.util.PlaybackAudioSettings
 import com.github.andreyasadchy.xtra.util.AdaptiveLivePlaybackController
 import com.github.andreyasadchy.xtra.util.AdaptiveLivePlaybackSpeedControl
 import com.github.andreyasadchy.xtra.util.LivePlaybackSettings
@@ -410,7 +414,9 @@ class PlaybackService : MediaSessionService() {
     private var resumptionState: PlaybackState? = null
     private var pendingPlaybackQualityState: PlaybackState? = null
     private val mediaPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == C.SETTINGS_BACKGROUND_PLAYBACK) Handler(Looper.getMainLooper()).post { updateHiddenStreamAudio() }
+        if (PlaybackAudioSettings.affectsPlayback(key)) {
+            mainHandler.post(::applyAudioOutputPreferences)
+        }
         if (key == C.PLAYER_USE_VIDEO_POSITIONS) {
             mainHandler.post { mediaSession?.player?.let(::updateViewedProgressSync) }
         }
@@ -432,6 +438,16 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            applyAudioOutputPreferences()
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            applyAudioOutputPreferences()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         ensurePlaybackNotificationChannel()
@@ -449,6 +465,7 @@ class PlaybackService : MediaSessionService() {
         }
         primaryPlaybackWatchOwnerId = xtraModule.primaryPlaybackWatchState.newOwnerId()
         prefs().registerOnSharedPreferenceChangeListener(mediaPreferenceListener)
+        getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
         androidx.core.content.ContextCompat.registerReceiver(this, screenVisibilityReceiver,
             IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -465,7 +482,10 @@ class PlaybackService : MediaSessionService() {
             loadControl.setOnPolicyChangedListener(::applyAdaptiveLivePolicy)
             controller.reset(initialLivePolicy, enabled = false, policies = initialLivePolicies)
             setLivePlaybackSpeedControl(livePlaybackSpeedControl!!)
-            setAudioAttributes(AudioAttributes.DEFAULT, prefs().getBoolean(C.PLAYER_AUDIO_FOCUS, false))
+            setAudioAttributes(
+                AudioAttributes.DEFAULT,
+                !PlaybackAudioSettings.current(this@PlaybackService).mixAudioWithOtherApps,
+            )
             setHandleAudioBecomingNoisy(true)
             setSeekBackIncrementMs((prefs().getString(C.PLAYER_REWIND, "10")?.toLongOrNull() ?: 10) * 1000)
             setSeekForwardIncrementMs((prefs().getString(C.PLAYER_FORWARD, "10")?.toLongOrNull() ?: 10) * 1000)
@@ -7423,7 +7443,7 @@ class PlaybackService : MediaSessionService() {
             isLocalLive() && !liveRewindActive && !liveRewindTransitioning &&
                 it.playWhenReady && it.playbackState != Player.STATE_IDLE && it.playbackState != Player.STATE_ENDED &&
                 !isLogicalAudioOnly() && Media3C.TRACK_TYPE_VIDEO !in it.trackSelectionParameters.disabledTrackTypes &&
-                prefs().getBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, true)
+                PlaybackAudioSettings.current(this).backgroundPlaybackEnabled
         }?.let { xtraModule.streamMedia3Runtime.hiddenAudioFor(it.currentMediaItem?.mediaId) }
         if (!hidden || source == null) {
             hiddenAudioJob?.cancel()
@@ -7614,10 +7634,11 @@ class PlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         savePosition()
         val player = mediaSession?.player
+        val playbackOptions = PlaybackAudioSettings.current(this)
         val keepPlayback = player?.playWhenReady == true
                 && player.playbackState != Player.STATE_ENDED
-                && prefs().getBoolean(C.PLAYER_KEEP_PLAYING_AFTER_TASK_REMOVED, true)
-                && prefs().getBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, true)
+                && playbackOptions.continueAfterClosingEnabled
+                && playbackOptions.backgroundPlaybackEnabled
         if (keepPlayback) {
             backgroundPlayback = true
             updateHiddenStreamAudio()
@@ -7642,6 +7663,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         cancelStreamStartupStallCheck()
         unregisterReceiver(screenVisibilityReceiver)
+        getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(audioDeviceCallback)
         hiddenAudioJob?.cancel()
         hiddenAudioSource?.setHidden(false)
         prefs().unregisterOnSharedPreferenceChangeListener(mediaPreferenceListener)
@@ -7673,6 +7695,14 @@ class PlaybackService : MediaSessionService() {
         adaptiveLiveController = null
         livePlaybackSpeedControl = null
         super.onDestroy()
+    }
+
+    private fun applyAudioOutputPreferences() {
+        playbackPlayer?.setAudioAttributes(
+            AudioAttributes.DEFAULT,
+            !PlaybackAudioSettings.current(this).mixAudioWithOtherApps,
+        )
+        updateHiddenStreamAudio()
     }
 
     companion object {

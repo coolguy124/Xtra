@@ -26,6 +26,7 @@ import androidx.preference.SwitchPreferenceCompat
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.ui.settings.SettingsViewModel.Companion.SettingsViewModelFactory
 import com.github.andreyasadchy.xtra.util.C
+import com.github.andreyasadchy.xtra.util.PlaybackAudioSettings
 import com.github.andreyasadchy.xtra.XtraApp
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.ui.player.captions.formatCaptionTextOffset
@@ -50,6 +51,7 @@ class PlayerSettingsFragment : MaterialPreferenceFragment() {
     private var moonshineModelDialog: AlertDialog? = null
     private var moonshineModelDialogMessage: TextView? = null
     private var moonshineModelDialogProgress: ProgressBar? = null
+    private var editingHeadphoneProfile = false
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         if (arguments?.getString("settings_screen") == SCREEN_LIVE_CAPTIONS) {
@@ -58,6 +60,7 @@ class PlayerSettingsFragment : MaterialPreferenceFragment() {
             return
         }
         setPreferencesFromResource(R.xml.playback_preferences, rootKey)
+        configurePlaybackOutputProfile(savedInstanceState?.getBoolean(STATE_EDITING_HEADPHONES) == true)
         configureLivePlaybackPreferences()
         findPreference<Preference>("live_caption_page")?.setOnPreferenceClickListener {
             findNavController().navigate(R.id.liveCaptionsFragment)
@@ -72,18 +75,6 @@ class PlayerSettingsFragment : MaterialPreferenceFragment() {
             findPreference<SwitchPreferenceCompat>(C.PLAYER_PIP_CHAT)?.isVisible = false
             findPreference<SwitchPreferenceCompat>(C.PLAYER_KEEP_PLAYING_AFTER_PIP_CLOSED)?.isVisible = false
         }
-        findPreference<SwitchPreferenceCompat>(C.SETTINGS_BACKGROUND_PLAYBACK)?.setOnPreferenceChangeListener { _, value ->
-            val enabled = value as Boolean
-            requireContext().prefs().edit { putBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, enabled) }
-            true
-        }
-        findPreference<SwitchPreferenceCompat>("settings_mix_audio")?.apply {
-            isChecked = !requireContext().prefs().getBoolean(C.PLAYER_AUDIO_FOCUS, false)
-            setOnPreferenceChangeListener { _, value ->
-                requireContext().prefs().edit { putBoolean(C.PLAYER_AUDIO_FOCUS, !(value as Boolean)) }
-                true
-            }
-        }
         findPreference<Preference>("delete_video_positions")?.setOnPreferenceClickListener {
             requireActivity().getAlertDialogBuilder()
                 .setMessage(getString(R.string.delete_video_positions_message))
@@ -92,6 +83,81 @@ class PlayerSettingsFragment : MaterialPreferenceFragment() {
                 }
                 .setNegativeButton(getString(R.string.no), null)
                 .show()
+            true
+        }
+    }
+
+    private fun configurePlaybackOutputProfile(initialHeadphonesSelected: Boolean) {
+        val context = requireContext()
+        val preferences = context.prefs()
+        val selector = findPreference<PlaybackOutputProfilePreference>("playback_output_profile") ?: return
+        val background = findPreference<SwitchPreferenceCompat>(C.SETTINGS_BACKGROUND_PLAYBACK) ?: return
+        val continueAfterClosing = findPreference<SwitchPreferenceCompat>(C.PLAYER_KEEP_PLAYING_AFTER_TASK_REMOVED) ?: return
+        val mixAudio = findPreference<SwitchPreferenceCompat>("settings_mix_audio") ?: return
+        val headphoneOverrides = findPreference<SwitchPreferenceCompat>(C.PLAYER_HEADPHONE_OVERRIDES_ENABLED) ?: return
+
+        fun initializeProfileIfNeeded() {
+            if (preferences.getBoolean(C.PLAYER_HEADPHONE_PROFILE_INITIALIZED, false)) return
+            val defaults = PlaybackAudioSettings.speakerProfile(preferences)
+            preferences.edit {
+                putBoolean(C.PLAYER_HEADPHONE_BACKGROUND_PLAYBACK, defaults.backgroundPlaybackEnabled)
+                putBoolean(C.PLAYER_HEADPHONE_KEEP_PLAYING_AFTER_TASK_REMOVED, defaults.continueAfterClosingEnabled)
+                putBoolean(C.PLAYER_HEADPHONE_AUDIO_FOCUS, !defaults.mixAudioWithOtherApps)
+                putBoolean(C.PLAYER_HEADPHONE_PROFILE_INITIALIZED, true)
+                putBoolean(C.PLAYER_HEADPHONE_OVERRIDES_ENABLED, true)
+            }
+        }
+
+        fun updateDisplayedOptions() {
+            val options = if (editingHeadphoneProfile) {
+                PlaybackAudioSettings.headphoneProfile(preferences)
+            } else {
+                PlaybackAudioSettings.speakerProfile(preferences)
+            }
+            background.isChecked = options.backgroundPlaybackEnabled
+            continueAfterClosing.isChecked = options.continueAfterClosingEnabled
+            mixAudio.isChecked = options.mixAudioWithOtherApps
+            headphoneOverrides.isChecked = preferences.getBoolean(C.PLAYER_HEADPHONE_OVERRIDES_ENABLED, false)
+            headphoneOverrides.isVisible = editingHeadphoneProfile
+        }
+
+        editingHeadphoneProfile = initialHeadphonesSelected
+        if (editingHeadphoneProfile) initializeProfileIfNeeded()
+        selector.setHeadphonesSelected(editingHeadphoneProfile)
+        headphoneOverrides.isChecked = preferences.getBoolean(C.PLAYER_HEADPHONE_OVERRIDES_ENABLED, false)
+        updateDisplayedOptions()
+
+        selector.onProfileSelected = { headphonesSelected ->
+            editingHeadphoneProfile = headphonesSelected
+            if (headphonesSelected) initializeProfileIfNeeded()
+            updateDisplayedOptions()
+        }
+        background.setOnPreferenceChangeListener { _, value ->
+            val enabled = value as Boolean
+            preferences.edit {
+                if (editingHeadphoneProfile) putBoolean(C.PLAYER_HEADPHONE_BACKGROUND_PLAYBACK, enabled)
+                else putBoolean(C.SETTINGS_BACKGROUND_PLAYBACK, enabled)
+            }
+            true
+        }
+        continueAfterClosing.setOnPreferenceChangeListener { _, value ->
+            val enabled = value as Boolean
+            preferences.edit {
+                if (editingHeadphoneProfile) putBoolean(C.PLAYER_HEADPHONE_KEEP_PLAYING_AFTER_TASK_REMOVED, enabled)
+                else putBoolean(C.PLAYER_KEEP_PLAYING_AFTER_TASK_REMOVED, enabled)
+            }
+            true
+        }
+        mixAudio.setOnPreferenceChangeListener { _, value ->
+            val mix = value as Boolean
+            preferences.edit {
+                if (editingHeadphoneProfile) putBoolean(C.PLAYER_HEADPHONE_AUDIO_FOCUS, !mix)
+                else putBoolean(C.PLAYER_AUDIO_FOCUS, !mix)
+            }
+            true
+        }
+        headphoneOverrides.setOnPreferenceChangeListener { _, value ->
+            if (value as Boolean) initializeProfileIfNeeded()
             true
         }
     }
@@ -303,6 +369,12 @@ class PlayerSettingsFragment : MaterialPreferenceFragment() {
 
     private companion object {
         const val SCREEN_LIVE_CAPTIONS = "live_captions"
+        const val STATE_EDITING_HEADPHONES = "editing_headphone_profile"
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_EDITING_HEADPHONES, editingHeadphoneProfile)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

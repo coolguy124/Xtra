@@ -1552,4 +1552,10 @@
     <string name="player_qualities_load_failed">画質の選択肢を読み込めませんでした。</string>
     <string name="channel_emotes">チャンネル</string>
     <string name="channel_emotes_empty">このチャンネルで利用できるエモートはありません。</string>
+    <string name="settings_playback_profile_title">設定対象</string>
+    <string name="settings_playback_profile_summary">編集するプロファイルを選択します。</string>
+    <string name="settings_playback_profile_speakers">スピーカー</string>
+    <string name="settings_playback_profile_headphones">ヘッドホン</string>
+    <string name="settings_headphone_overrides_enabled">ヘッドホン設定を使用</string>
+    <string name="settings_headphone_overrides_summary">ヘッドホンまたは Bluetooth オーディオの接続時にこのプロファイルを自動適用します。</string>
 </resources>

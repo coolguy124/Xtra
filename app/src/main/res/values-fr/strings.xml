@@ -1552,4 +1552,10 @@
     <string name="player_qualities_load_failed">Impossible de charger les options de qualité vidéo.</string>
     <string name="channel_emotes">Chaîne</string>
     <string name="channel_emotes_empty">Aucune emote n’est disponible pour cette chaîne.</string>
+    <string name="settings_playback_profile_title">Paramètres pour</string>
+    <string name="settings_playback_profile_summary">Choisissez le profil à modifier.</string>
+    <string name="settings_playback_profile_speakers">Haut-parleurs</string>
+    <string name="settings_playback_profile_headphones">Écouteurs</string>
+    <string name="settings_headphone_overrides_enabled">Utiliser les paramètres des écouteurs</string>
+    <string name="settings_headphone_overrides_summary">Ce profil s’applique automatiquement lorsque des écouteurs ou un appareil audio Bluetooth sont connectés.</string>
 </resources>
