@@ -57,6 +57,7 @@ internal fun eventSubSubscriptions(
     userId: String?,
     enableRewardRedemptions: Boolean,
     enableModerationActionNotices: Boolean,
+    enableAutoModUserEvents: Boolean = false,
 ): List<EventSubSubscriptionSpec> = buildList {
     val chatCondition = buildMap {
         put("broadcaster_user_id", channelId)
@@ -77,6 +78,10 @@ internal fun eventSubSubscriptions(
                 condition = chatCondition,
             ),
         )
+    }
+    if (enableAutoModUserEvents && !userId.isNullOrBlank()) {
+        add(EventSubSubscriptionSpec(type = "channel.chat.user_message_hold", condition = chatCondition))
+        add(EventSubSubscriptionSpec(type = "channel.chat.user_message_update", condition = chatCondition))
     }
     if (enableModerationActionNotices) {
         val channelCondition = mapOf("broadcaster_user_id" to channelId)
@@ -99,6 +104,8 @@ data class TwitchChatTransportConfig(
     val enableRewardRedemptions: Boolean = false,
     /** Actor-attributed ban notices use the optional channel:moderate EventSub scope. */
     val enableModerationActionNotices: Boolean = false,
+    /** Sender-side AutoMod events require the authenticated user's user:read:chat scope. */
+    val enableAutoModUserEvents: Boolean = false,
     val enableSevenTv: Boolean = true,
     /** Reports this channel's presence through the v2-owned 7TV socket. */
     val updateSevenTvPresence: (suspend (sessionId: String?, self: Boolean) -> Unit)? = null,
@@ -293,6 +300,7 @@ class TwitchChatTransport(
                             userId = config.accountId,
                             enableRewardRedemptions = config.enableRewardRedemptions,
                             enableModerationActionNotices = config.enableModerationActionNotices,
+                            enableAutoModUserEvents = config.enableAutoModUserEvents,
                         ).forEach { subscription ->
                             try {
                                 createSubscription(config.helixHeaders, subscription, sessionId)
@@ -310,6 +318,20 @@ class TwitchChatTransport(
                     val chatEvent = TwitchChatEventParser.fromEventSub(event, timestamp)
                     flowScope.send(chatEvent)
                     notifySevenTvPresence(flowScope, chatEvent)
+                }
+
+                override suspend fun onUserMessageHold(event: org.json.JSONObject, timestamp: String?) {
+                    if (event.optString("broadcaster_user_id") != config.channelId ||
+                        config.accountId.isNullOrBlank() || event.optString("user_id") != config.accountId
+                    ) return
+                    TwitchChatEventParser.fromEventSubAutoModHold(event, timestamp)?.let { flowScope.send(it) }
+                }
+
+                override suspend fun onUserMessageUpdate(event: org.json.JSONObject, timestamp: String?) {
+                    if (event.optString("broadcaster_user_id") != config.channelId ||
+                        config.accountId.isNullOrBlank() || event.optString("user_id") != config.accountId
+                    ) return
+                    TwitchChatEventParser.fromEventSubAutoModUpdate(event, timestamp)?.let { flowScope.send(it) }
                 }
 
                 override suspend fun onChannelPointsRewardRedemption(event: org.json.JSONObject, timestamp: String?) {
@@ -728,6 +750,8 @@ class TwitchChatTransport(
             "channel.channel_points_custom_reward_redemption.add",
             "channel.ban",
             "channel.unban",
+            "channel.chat.user_message_hold",
+            "channel.chat.user_message_update",
         )
     }
 }

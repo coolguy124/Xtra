@@ -352,6 +352,8 @@ class EventSubWebSocket(
         /** Called after a Twitch reconnect handoff; subscriptions were transferred. */
         suspend fun onReconnectWelcome(sessionId: String) {}
         suspend fun onChatMessage(event: JSONObject, timestamp: String?) {}
+        suspend fun onUserMessageHold(event: JSONObject, timestamp: String?) {}
+        suspend fun onUserMessageUpdate(event: JSONObject, timestamp: String?) {}
         suspend fun onChannelPointsRewardRedemption(event: JSONObject, timestamp: String?) {}
         suspend fun onUserNotice(event: JSONObject, timestamp: String?) {}
         suspend fun onClearChat(event: JSONObject, timestamp: String?, notificationId: String?) {}
@@ -402,6 +404,8 @@ class EventSubWebSocket(
                             if (event != null) {
                                 when (metadata.optString("subscription_type")) {
                                     "channel.chat.message" -> listener.onChatMessage(event, timestamp)
+                                    "channel.chat.user_message_hold" -> listener.onUserMessageHold(event, timestamp)
+                                    "channel.chat.user_message_update" -> listener.onUserMessageUpdate(event, timestamp)
                                     "channel.channel_points_custom_reward_redemption.add" -> listener.onChannelPointsRewardRedemption(event, timestamp)
                                     "channel.chat.notification" -> listener.onUserNotice(event, timestamp)
                                     "channel.chat.clear" -> listener.onClearChat(event, timestamp, messageId)

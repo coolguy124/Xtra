@@ -4,6 +4,7 @@ import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.ui.chat.ChatHighlightSettings
 import com.github.andreyasadchy.xtra.ui.chat.shouldHighlightV2ChatMessage
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessage
+import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatAutoModStatus
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatModeration
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatSubscriptionNoticeTypes
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatUserClearReason
@@ -46,6 +47,10 @@ data class ChatPresentationLabels(
     val announcement: String = "Announcement",
     val raid: String = "Raid",
     val notice: String = "Notice",
+    val autoModHeld: String = "AutoMod is reviewing your message",
+    val autoModApproved: String = "A moderator approved your message",
+    val autoModDenied: String = "A moderator denied your message",
+    val autoModInvalid: String = "AutoMod could not confirm your message status",
     val anonymous: String = "Anonymous",
     val viewer: String = "Viewer",
     val reward: String = "Channel points reward",
@@ -271,6 +276,7 @@ class ChatRowCompiler(
         val isSuppressedReward = message.rewardId != null && firstMessageVisibility >= 2
         val isSuppressedFirstChatter = isFirstChatterMessage && firstMessageVisibility != 0
         return when {
+            message.autoModStatus != null -> ChatEventKind.MODERATION
             message.twitchType == TwitchChatMessageType.Highlighted -> ChatEventKind.HIGHLIGHT
             isWatchStreak -> ChatEventKind.WATCH_STREAK
             isSubscription -> ChatEventKind.SUBSCRIPTION
@@ -597,6 +603,13 @@ class ChatRowCompiler(
                 val title = when (eventKind) {
                     ChatEventKind.ANNOUNCEMENT -> labels.announcement
                     ChatEventKind.RAID -> labels.raid
+                    ChatEventKind.MODERATION -> when (message.autoModStatus) {
+                        ChatAutoModStatus.HELD -> labels.autoModHeld
+                        ChatAutoModStatus.APPROVED -> labels.autoModApproved
+                        ChatAutoModStatus.DENIED -> labels.autoModDenied
+                        ChatAutoModStatus.INVALID -> labels.autoModInvalid
+                        null -> message.systemText?.trim()?.takeIf { it.isNotBlank() } ?: labels.notice
+                    }
                     else -> message.systemText?.trim()?.takeIf { it.isNotBlank() } ?: labels.notice
                 }
                 val systemDetail = if (

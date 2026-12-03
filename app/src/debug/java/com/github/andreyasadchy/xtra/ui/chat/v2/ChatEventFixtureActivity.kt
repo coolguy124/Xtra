@@ -75,6 +75,7 @@ class ChatEventFixtureActivity : AppCompatActivity() {
 
         val scale = intent.getFloatExtra(EXTRA_SCALE, 1f).coerceIn(0.75f, 1.75f)
         val moderationFixture = intent.getBooleanExtra(EXTRA_MODERATION_FIXTURE, false)
+        val autoModFixture = intent.getBooleanExtra(EXTRA_AUTOMOD_FIXTURE, false)
         val duplicateRewardFixture = intent.getBooleanExtra(EXTRA_DUPLICATE_REWARD_FIXTURE, false)
         val giftCompressionFixture = intent.getBooleanExtra(EXTRA_GIFT_COMPRESSION_FIXTURE, false)
         val root = LinearLayout(this).apply {
@@ -148,13 +149,15 @@ class ChatEventFixtureActivity : AppCompatActivity() {
             pinnedMessageProgress.progress = 620
             pinnedMessageProgress.isVisible = true
         }
-        if (!moderationFixture && !duplicateRewardFixture && !giftCompressionFixture && !intent.getBooleanExtra("badges_fixture", false)) {
+        if (!moderationFixture && !autoModFixture && !duplicateRewardFixture && !giftCompressionFixture && !intent.getBooleanExtra("badges_fixture", false)) {
             root.addView(pinnedMessage.root)
             root.addView(happeningNow)
         }
 
         if (moderationFixture) {
             lifecycleScope.launch { renderRows(moderationActionFixtureMessages(), ChatCatalogSnapshot(revision = 1)) }
+        } else if (autoModFixture) {
+            lifecycleScope.launch { renderRows(autoModFixtureMessages(), ChatCatalogSnapshot(revision = 1)) }
         } else if (duplicateRewardFixture) {
             lifecycleScope.launch { renderRows(duplicateRewardFixtureMessages(), catalog) }
         } else if (giftCompressionFixture) {
@@ -546,6 +549,83 @@ class ChatEventFixtureActivity : AppCompatActivity() {
         return awaitTimeline(timeline) { messages -> messages.size >= 3 }
     }
 
+    /** Exercises the sender-only hold, decision, and public approval paths without a live send. */
+    private suspend fun autoModFixtureMessages(): List<ChatMessage> {
+        val timeline = ChatTimelineStore(fixtureScope)
+        val processor = ChatEventProcessor(fixtureScope, timeline)
+        val session = ChatSessionKey("fixture-channel", generation = 2L)
+        val timestamp = "2026-12-03T12:00:00Z"
+        processor.activate(session)
+
+        fun event(id: String, text: String, status: String? = null) = JSONObject(
+            buildString {
+                append(
+                    """
+                    {
+                      "broadcaster_user_id":"fixture-channel",
+                      "user_id":"fixture-viewer",
+                      "user_login":"fixtureviewer",
+                      "user_name":"FixtureViewer",
+                      "message_id":"$id",
+                      "message":{"text":"$text","fragments":[{"type":"text","text":"$text"}]}
+                    """.trimIndent(),
+                )
+                status?.let { append(",\"status\":\"$it\"") }
+                append("}")
+            },
+        )
+
+        val held = requireNotNull(
+            TwitchChatEventParser.fromEventSubAutoModHold(
+                event("automod-held", "Could you explain that a bit more?"),
+                timestamp,
+            ),
+        )
+        val denied = requireNotNull(
+            TwitchChatEventParser.fromEventSubAutoModUpdate(
+                event("automod-denied", "That came out wrong", "denied"),
+                timestamp,
+            ),
+        )
+        val approvedHold = requireNotNull(
+            TwitchChatEventParser.fromEventSubAutoModHold(
+                event("automod-approved", "Thanks for clarifying!"),
+                timestamp,
+            ),
+        )
+        val approved = requireNotNull(
+            TwitchChatEventParser.fromEventSubAutoModUpdate(
+                event("automod-approved", "Thanks for clarifying!", "approved"),
+                timestamp,
+            ),
+        )
+        val publicMessage = TwitchChatEventParser.fromEventSub(
+            JSONObject(
+                """
+                {
+                  "broadcaster_user_id":"fixture-channel",
+                  "chatter_user_id":"fixture-viewer",
+                  "chatter_user_login":"fixtureviewer",
+                  "chatter_user_name":"FixtureViewer",
+                  "message_id":"automod-approved",
+                  "message":{"text":"Thanks for clarifying!","fragments":[{"type":"text","text":"Thanks for clarifying!"}]},
+                  "message_type":"text"
+                }
+                """.trimIndent(),
+            ),
+            timestamp,
+        )
+
+        processor.submit(session, held)
+        processor.submit(session, denied)
+        processor.submit(session, approvedHold)
+        processor.submit(session, approved)
+        processor.submit(session, publicMessage)
+        return awaitTimeline(timeline) { messages ->
+            messages.size == 3 && messages.any { it.id.value == "automod-approved" && it.autoModStatus != null }
+        }
+    }
+
     private suspend fun awaitTimeline(
         timeline: ChatTimelineStore,
         predicate: (List<ChatMessage>) -> Boolean,
@@ -668,6 +748,7 @@ class ChatEventFixtureActivity : AppCompatActivity() {
         const val EXTRA_THEME = "event_theme"
         const val EXTRA_SCALE = "event_scale"
         const val EXTRA_MODERATION_FIXTURE = "moderation_fixture"
+        const val EXTRA_AUTOMOD_FIXTURE = "automod_fixture"
         const val EXTRA_DUPLICATE_REWARD_FIXTURE = "duplicate_reward_fixture"
         const val EXTRA_GIFT_COMPRESSION_FIXTURE = "gift_compression_fixture"
     }
