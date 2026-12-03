@@ -222,6 +222,9 @@ class ChatEventProcessor(
     private fun eventDedupeKey(event: ChatEvent): String? = when (event) {
         is ChatEvent.Message -> event.message.rewardRedemptionId?.let { "reward:$it" }
             ?: event.eventId?.let { "message:$it" }
+        is ChatEvent.AutoModMessage -> event.message.autoModStatus?.let {
+            "automod:${event.message.id.value}:${it.name.lowercase()}"
+        }
         is ChatEvent.Notice -> event.eventId?.let { "notice:$it" }
         is ChatEvent.Delete -> "delete:${event.eventId ?: event.messageId.value}"
         is ChatEvent.ClearUser -> null

@@ -3,6 +3,8 @@ package com.github.andreyasadchy.xtra.ui.chat.v2.session
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatEvent
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessage
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageId
+import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatAutoModStatus
+import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageKind
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatModeration
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatModerationDisplayMode
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatUserClearReason
@@ -17,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 
 sealed interface TimelineOperation {
     data class Append(val items: List<ChatMessage>) : TimelineOperation
+    data class UpsertAutoMod(val item: ChatMessage) : TimelineOperation
     data class Prepend(val items: List<ChatMessage>) : TimelineOperation
     data class Delete(
         val id: ChatMessageId,
@@ -118,6 +121,9 @@ class ChatTimelineStore(
                         var mergedExisting = false
                         operation.items.forEach { item ->
                             if (isSuppressed(item, deletedMessages, clearedUsers, globallyClearedAt)) return@forEach
+                            if (isLocalAutoModFallbackNotice(item) &&
+                                items.any { autoModMessage -> isMatchingAutoModFallbackNotice(item, autoModMessage) }
+                            ) return@forEach
                             val duplicateIndex = duplicateRewardIndex(item, items)
                             if (duplicateIndex >= 0) {
                                 val existing = items.elementAt(duplicateIndex)
@@ -132,6 +138,17 @@ class ChatTimelineStore(
                                 val decorated = decorate(item, deletedMessages, clearedUsers)
                                 items.addLast(decorated)
                                 appended += decorated
+                            } else {
+                                val duplicateIndex = items.indexOfFirst { it.id == item.id }
+                                if (duplicateIndex >= 0 && items.elementAt(duplicateIndex).autoModStatus != null) {
+                                    val approved = decorate(
+                                        item.copy(autoModStatus = ChatAutoModStatus.APPROVED),
+                                        deletedMessages,
+                                        clearedUsers,
+                                    )
+                                    replaceAt(items, ids, duplicateIndex, approved)
+                                    mergedExisting = true
+                                }
                             }
                         }
                         val evicted = trimToSize(items, ids)
@@ -147,6 +164,51 @@ class ChatTimelineStore(
                         _version.value = version
                         continue
                     }
+                    is TimelineOperation.UpsertAutoMod -> {
+                        val status = operation.item.autoModStatus ?: continue
+                        if (isSuppressed(operation.item, deletedMessages, clearedUsers, globallyClearedAt)) continue
+                        val removedFallbackNotice = removeLocalAutoModFallbackNotice(operation.item, items, ids)
+                        val existingIndex = items.indexOfFirst { it.id == operation.item.id }
+                        if (existingIndex >= 0) {
+                            val existing = items.elementAt(existingIndex)
+                            val updated = when {
+                                existing.autoModStatus == null -> existing.copy(
+                                    autoModStatus = status.takeUnless { it == ChatAutoModStatus.HELD }
+                                        ?: ChatAutoModStatus.APPROVED,
+                                )
+                                existing.autoModStatus != ChatAutoModStatus.HELD &&
+                                    status == ChatAutoModStatus.HELD -> existing
+                                else -> operation.item
+                            }
+                            if (updated != existing || removedFallbackNotice) {
+                                if (updated != existing) {
+                                    replaceAt(items, ids, existingIndex, decorate(updated, deletedMessages, clearedUsers))
+                                }
+                                version++
+                                recordChange(changes, TimelineChange(version, ChatTimelineDelta.Full))
+                                _version.value = version
+                            }
+                        } else if (ids.add(operation.item.id)) {
+                            val added = decorate(operation.item, deletedMessages, clearedUsers)
+                            items.addLast(added)
+                            val evicted = trimToSize(items, ids)
+                            version++
+                            recordChange(
+                                changes,
+                                TimelineChange(
+                                    version,
+                                    if (removedFallbackNotice) ChatTimelineDelta.Full
+                                    else ChatTimelineDelta.Append(listOf(added), evicted, items.size),
+                                ),
+                            )
+                            _version.value = version
+                        } else if (removedFallbackNotice) {
+                            version++
+                            recordChange(changes, TimelineChange(version, ChatTimelineDelta.Full))
+                            _version.value = version
+                        }
+                        continue
+                    }
                     is TimelineOperation.Prepend -> operation.items.asReversed().forEach { item ->
                         if (isSuppressed(item, deletedMessages, clearedUsers, globallyClearedAt)) continue
                         val duplicateIndex = duplicateRewardIndex(item, items)
@@ -158,7 +220,19 @@ class ChatTimelineStore(
                             }
                             continue
                         }
-                        if (ids.add(item.id)) items.addFirst(decorate(item, deletedMessages, clearedUsers))
+                        if (ids.add(item.id)) {
+                            items.addFirst(decorate(item, deletedMessages, clearedUsers))
+                        } else {
+                            val duplicateIndex = items.indexOfFirst { it.id == item.id }
+                            if (duplicateIndex >= 0 && items.elementAt(duplicateIndex).autoModStatus != null) {
+                                replaceAt(
+                                    items,
+                                    ids,
+                                    duplicateIndex,
+                                    decorate(item.copy(autoModStatus = ChatAutoModStatus.APPROVED), deletedMessages, clearedUsers),
+                                )
+                            }
+                        }
                     }
                     is TimelineOperation.Delete -> {
                         when (operation.displayMode) {
@@ -234,12 +308,19 @@ class ChatTimelineStore(
                         operation.items.takeLast(maxSize).forEach { if (ids.add(it.id)) items.addLast(it) }
                     }
                     is TimelineOperation.Reconcile -> {
-                        val merged = (items.toList() + operation.recent.mapNotNull {
+                        val mergedById = LinkedHashMap<ChatMessageId, ChatMessage>()
+                        (items.toList() + operation.recent.mapNotNull {
                             if (isSuppressed(it, deletedMessages, clearedUsers, globallyClearedAt)) null
                             else decorate(it, deletedMessages, clearedUsers)
-                        })
-                            .distinctBy { it.id }
-                            .sortedBy { it.timestampMs }
+                        }).forEach { item ->
+                            val existing = mergedById[item.id]
+                            when {
+                                existing == null -> mergedById[item.id] = item
+                                existing.autoModStatus != null && item.autoModStatus == null ->
+                                    mergedById[item.id] = item.copy(autoModStatus = ChatAutoModStatus.APPROVED)
+                            }
+                        }
+                        val merged = mergedById.values.sortedBy { it.timestampMs }
                         val reconciled = ArrayList<ChatMessage>(merged.size)
                         merged.forEach { item ->
                             val duplicateIndex = duplicateRewardIndex(item, reconciled)
@@ -273,6 +354,32 @@ class ChatTimelineStore(
         }
         return evicted
     }
+
+    private fun removeLocalAutoModFallbackNotice(
+        item: ChatMessage,
+        items: ArrayDeque<ChatMessage>,
+        ids: HashSet<ChatMessageId>,
+    ): Boolean {
+        val matchingNotice = items.asSequence()
+            .filter { notice -> isMatchingAutoModFallbackNotice(notice, item) }
+            .minByOrNull { notice -> kotlin.math.abs(notice.timestampMs - item.timestampMs) }
+            ?: return false
+        items.remove(matchingNotice)
+        ids.remove(matchingNotice.id)
+        return true
+    }
+
+    private fun isLocalAutoModFallbackNotice(message: ChatMessage): Boolean =
+        message.kind == ChatMessageKind.NOTICE &&
+            (message.noticeType.equals("automod_held", ignoreCase = true) ||
+                (message.noticeType.equals("msg_rejected", ignoreCase = true) &&
+                    message.systemText?.contains("your message is being checked by mods", ignoreCase = true) == true))
+
+    private fun isMatchingAutoModFallbackNotice(notice: ChatMessage, item: ChatMessage): Boolean =
+        isLocalAutoModFallbackNotice(notice) &&
+            item.autoModStatus != null &&
+            notice.channelId == item.channelId &&
+            kotlin.math.abs(notice.timestampMs - item.timestampMs) <= AUTOMOD_LOCAL_NOTICE_WINDOW_MS
 
     private fun recordChange(changes: ArrayDeque<TimelineChange>, change: TimelineChange) {
         changes.addLast(change)
@@ -488,6 +595,7 @@ class ChatTimelineStore(
                 (userLogin != null && message.user?.login?.equals(userLogin, ignoreCase = true) == true))
 
     private companion object {
+        const val AUTOMOD_LOCAL_NOTICE_WINDOW_MS = 30_000L
         const val MIN_TRUNCATED_CHAT_COPY_LENGTH = 256
         const val MIN_TRUNCATED_CHAT_SUFFIX_LENGTH = 32
         const val MODERATION_TOMBSTONE_LIMIT = 4096
@@ -524,6 +632,7 @@ class ChatTimelineStore(
     suspend fun accept(event: ChatEvent) {
         when (event) {
             is ChatEvent.Message -> apply(TimelineOperation.Append(listOf(event.message)))
+            is ChatEvent.AutoModMessage -> apply(TimelineOperation.UpsertAutoMod(event.message))
             is ChatEvent.Notice -> apply(TimelineOperation.Append(listOf(event.message)))
             is ChatEvent.Delete -> apply(
                 TimelineOperation.Delete(

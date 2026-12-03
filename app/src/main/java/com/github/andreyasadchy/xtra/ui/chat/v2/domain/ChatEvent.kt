@@ -34,6 +34,12 @@ sealed interface ChatEvent {
         override val eventId: String? = message.id.value,
         override val receivedAtMs: Long = System.currentTimeMillis(),
     ) : ChatEvent
+    /** Private sender-side AutoMod state; it is never emitted as a public chat message. */
+    data class AutoModMessage(
+        val message: ChatMessage,
+        override val eventId: String? = message.id.value,
+        override val receivedAtMs: Long = System.currentTimeMillis(),
+    ) : ChatEvent
     data class Delete(
         val messageId: ChatMessageId,
         override val eventId: String?,

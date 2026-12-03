@@ -182,6 +182,9 @@ sealed interface TwitchChatMessageType {
 
 enum class ChatMessageKind { CHAT, ACTION, NOTICE, REWARD, SYSTEM, RAID, ANNOUNCEMENT }
 
+/** Sender-only status for a message held by Twitch AutoMod. */
+enum class ChatAutoModStatus { HELD, APPROVED, DENIED, INVALID }
+
 data class ChatMessage(
     val id: ChatMessageId,
     val channelId: String,
@@ -192,6 +195,8 @@ data class ChatMessage(
     /** The exact plain-text body supplied by Twitch, including GIF message text. */
     val rawText: String? = null,
     val kind: ChatMessageKind,
+    /** Present only on the sender's local AutoMod EventSub message. */
+    val autoModStatus: ChatAutoModStatus? = null,
     val reply: ChatReply? = null,
     val source: SharedChatSource? = null,
     val rewardId: String? = null,

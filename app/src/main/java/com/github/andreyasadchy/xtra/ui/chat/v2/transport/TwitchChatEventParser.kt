@@ -12,6 +12,7 @@ import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatEmoteInteraction
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessage
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageId
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatMessageKind
+import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatAutoModStatus
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatReply
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatSubscription
 import com.github.andreyasadchy.xtra.ui.chat.v2.domain.ChatSubscriptionNoticeTypes
@@ -121,6 +122,40 @@ object TwitchChatEventParser {
     fun fromEventSub(event: JSONObject, timestamp: String?, notice: Boolean = false): ChatEvent.Message {
         val message = eventMessage(event, timestamp, notice)
         return ChatEvent.Message(message, eventId = message.id.value, receivedAtMs = System.currentTimeMillis())
+    }
+
+    fun fromEventSubAutoModHold(event: JSONObject, timestamp: String?): ChatEvent.AutoModMessage? =
+        fromEventSubAutoMod(event, timestamp, ChatAutoModStatus.HELD)
+
+    fun fromEventSubAutoModUpdate(event: JSONObject, timestamp: String?): ChatEvent.AutoModMessage? {
+        val status = when (event.optString("status")) {
+            "approved" -> ChatAutoModStatus.APPROVED
+            "denied" -> ChatAutoModStatus.DENIED
+            "invalid" -> ChatAutoModStatus.INVALID
+            else -> return null
+        }
+        return fromEventSubAutoMod(event, timestamp, status)
+    }
+
+    private fun fromEventSubAutoMod(
+        event: JSONObject,
+        timestamp: String?,
+        status: ChatAutoModStatus,
+    ): ChatEvent.AutoModMessage? {
+        val messageId = event.optString("message_id").takeIf { it.isNotBlank() } ?: return null
+        val userId = event.optString("user_id").takeIf { it.isNotBlank() } ?: return null
+        val normalizedEvent = JSONObject(event.toString()).apply {
+            put("chatter_user_id", userId)
+            put("chatter_user_login", event.optString("user_login"))
+            put("chatter_user_name", event.optString("user_name"))
+        }
+        val message = eventMessage(normalizedEvent, timestamp, notice = false)
+        if (message.id.value != messageId) return null
+        return ChatEvent.AutoModMessage(
+            message = message.copy(autoModStatus = status),
+            eventId = "$messageId:${status.name.lowercase()}",
+            receivedAtMs = parseTimestamp(timestamp),
+        )
     }
 
     fun fromEventSubRewardRedemption(event: JSONObject, timestamp: String?): ChatEvent.Message {

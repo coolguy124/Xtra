@@ -946,6 +946,8 @@ class XtraModule(private val application: Application) {
                         ),
                         enableModerationActionNotices = !spec.legacySupplementalSockets &&
                                 !accountId.isNullOrBlank() && showClearChat && "channel:moderate" in scopes,
+                        enableAutoModUserEvents = !spec.anonymousMode &&
+                                !accountId.isNullOrBlank() && "user:read:chat" in scopes,
                         enableSevenTv = appContext.prefs().getBoolean(C.CHAT_ENABLE_STV, true),
                         updateSevenTvPresence = sevenTvPresence?.let { reporter ->
                             { sessionId, self -> reporter.update(sessionId, self) }
