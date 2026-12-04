@@ -78,6 +78,13 @@ INTENTIONAL_FALLBACK_RESOURCES = {
     "settings_http_proxy_backup_duplicate",
     "settings_http_proxy_backup_limit",
     "settings_http_proxy_backup_actions",
+    # Playback routing labels follow the same default-English fallback policy
+    # until their translations are reviewed.
+    "settings_http_proxy_routing",
+    "settings_http_proxy_routing_summary",
+    "settings_http_proxy_route_token_summary",
+    "settings_http_proxy_route_multivariant_summary",
+    "settings_http_proxy_route_media_summary",
     # Anonymous chat mode currently ships with English copy until its new
     # settings and chat labels are reviewed and localized.
     "chat_anonymous_mode_hint",
