@@ -58,7 +58,6 @@ class ViewingStatsRecorder(
      */
     private val orderedIngressLock = ReentrantLock()
     private val commandDepth = AtomicInteger(0)
-    private val maxCommandDepth = AtomicInteger(0)
     private val activeSourceCount = AtomicInteger(0)
     private val nextCheckpointAt = AtomicLong(NO_DEADLINE)
     private val closed = AtomicBoolean(false)
@@ -464,13 +463,7 @@ class ViewingStatsRecorder(
     }
 
     private fun sendOrderedBlocking(command: Command) {
-        val pending = commandDepth.incrementAndGet()
-        // A rendezvous receiver can resume the sender just before its select
-        // callback decrements commandDepth. Do not count that bookkeeping
-        // handoff as an additional pending command.
-        maxCommandDepth.updateAndGet {
-            max(it, pending.coerceAtMost(SEMANTIC_COMMAND_CAPACITY + 1))
-        }
+        commandDepth.incrementAndGet()
         val result = commands.trySend(command).let { initial ->
             if (initial.isSuccess) initial else commands.trySendBlocking(command)
         }
@@ -481,8 +474,6 @@ class ViewingStatsRecorder(
     }
 
     internal fun pendingSemanticWorkForTest(): Int = commandDepth.get()
-
-    internal fun maxPendingSemanticWorkForTest(): Int = maxCommandDepth.get()
 
     internal fun nextCheckpointAtForTest(): Long? =
         nextCheckpointAt.get().takeUnless { it == NO_DEADLINE }
