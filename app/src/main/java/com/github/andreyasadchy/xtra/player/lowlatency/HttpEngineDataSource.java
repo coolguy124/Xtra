@@ -814,7 +814,7 @@ public final class HttpEngineDataSource extends BaseDataSource implements HttpDa
     String host = dataSpec.uri.getHost();
     requestProxyTargeted = host != null &&
         ((proxyMultivariantPlaylist && host.matches(TwitchHlsRequestRules.MULTIVARIANT_PLAYLIST_REGEX)) ||
-            (proxyMediaPlaylist && host.matches(TwitchHlsRequestRules.MEDIA_PLAYLIST_REGEX) && getProxyMediaPlaylist.invoke()));
+            (proxyMediaPlaylist && TwitchHlsRequestRules.isMediaPlaylist(host, dataSpec.uri.getPath()) && getProxyMediaPlaylist.invoke()));
     if (proxyClient != null && requestProxyTargeted) {
       httpEngine = proxyClient;
     } else {
@@ -1169,7 +1169,7 @@ public final class HttpEngineDataSource extends BaseDataSource implements HttpDa
   private static String requestType(DataSpec dataSpec) {
     String host = dataSpec.uri.getHost();
     if (host != null && host.matches(TwitchHlsRequestRules.MULTIVARIANT_PLAYLIST_REGEX)) return "Multivariant playlist";
-    if (host != null && host.matches(TwitchHlsRequestRules.MEDIA_PLAYLIST_REGEX)) return "Media playlist";
+    if (TwitchHlsRequestRules.isMediaPlaylist(host, dataSpec.uri.getPath())) return "Media playlist";
     return "Media segment";
   }
 

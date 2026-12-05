@@ -30,6 +30,7 @@ data class StreamPlaybackConfiguration(
     val allowDirectProxyFallback: Boolean,
     val lowLatency: Boolean,
     val proxyMultivariantPlaylist: Boolean,
+    val proxyMediaPlaylist: Boolean = true,
     val streamHeaders: Map<String, String>,
     val customStreamProxyEnabled: Boolean,
     val customStreamProxyUrl: String?,
@@ -60,6 +61,7 @@ data class StreamPlaybackConfiguration(
             append(livePlaybackSettings.buffers).append('\u0000')
             append(livePlaybackSettings.maxPlaybackSpeed).append('\u0000')
             append(proxyMultivariantPlaylist).append('\u0000')
+            append(proxyMediaPlaylist).append('\u0000')
             streamHeaders.toSortedMap().forEach { (key, value) -> append(key).append('=').append(value).append('\u0000') }
             append(customStreamProxyEnabled).append('\u0000').append(customStreamProxyUrl)
         }
@@ -92,6 +94,7 @@ data class StreamPlaybackConfiguration(
                 allowDirectProxyFallback = prefs.getBoolean(C.PROXY_ALLOW_DIRECT_FALLBACK, true),
                 lowLatency = livePlaybackSettings.lowLatencyEnabled,
                 proxyMultivariantPlaylist = prefs.getBoolean(C.PROXY_MULTIVARIANT_PLAYLIST, false),
+                proxyMediaPlaylist = prefs.getBoolean(C.PROXY_MEDIA_PLAYLIST, true),
                 streamHeaders = prefs.getString(C.PLAYER_STREAM_HEADERS, null).parseHeaders(),
                 customStreamProxyEnabled = prefs.getBoolean(C.PLAYER_STREAM_PROXY, false),
                 customStreamProxyUrl = prefs.getString(C.PLAYER_PROXY_URL, null),
@@ -169,6 +172,7 @@ class StreamPlaybackConfigurationStore private constructor(
             C.PLAYER_PROXY_URL,
             C.PROXY_PLAYBACK_ACCESS_TOKEN,
             C.PROXY_MULTIVARIANT_PLAYLIST,
+            C.PROXY_MEDIA_PLAYLIST,
             C.PROXY_HOST,
             C.PROXY_PORT,
             C.PROXY_BACKUP_SERVERS,

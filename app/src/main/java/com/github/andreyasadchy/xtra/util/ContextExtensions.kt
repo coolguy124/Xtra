@@ -222,10 +222,7 @@ internal fun developerBooleanValue(key: String?, storedValue: Boolean, enabled: 
         C.DEBUG_CHAT_FULL_MSG,
         C.DEBUG_WEBSOCKET_INFO,
         C.DEBUG_EVENT_SUB_CHAT,
-        C.DEBUG_PLAYER_MENU_PLAYLIST_TAGS,
-        C.PROXY_PLAYBACK_ACCESS_TOKEN,
-        C.PROXY_MULTIVARIANT_PLAYLIST,
-        C.PROXY_MEDIA_PLAYLIST -> false
+        C.DEBUG_PLAYER_MENU_PLAYLIST_TAGS -> false
         C.TOKEN_RANDOM_DEVICE_ID,
         C.TOKEN_INCLUDE_TOKEN_STREAM,
         C.TOKEN_INCLUDE_TOKEN_VIDEO -> true

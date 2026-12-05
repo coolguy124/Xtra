@@ -175,6 +175,7 @@ class StreamHlsMediaSourceFactory(
         val state = proxyStates.getOrPut(mediaItem.mediaId) {
             StreamProxyState { observation -> onProxyPlaylistObservation(mediaItem.mediaId, observation) }
         }
+        state.proxyMediaPlaylist = configuration.proxyMediaPlaylist
         val timelineContinuityStore = timelineContinuityStoresByMediaId.getOrPut(mediaItem.mediaId) {
             TwitchHlsPlaylistContinuityStore()
         }
@@ -381,10 +382,10 @@ class StreamHlsMediaSourceFactory(
     @SuppressLint("NewApi")
     private fun dataSourceFactory(state: StreamProxyState, streamSource: Boolean): DataSource.Factory {
         val useHttpEngine = configuration.networkLibrary == C.HTTP_ENGINE && xtraModule.httpEngine.value != null
-        val firstRequest = if (BuildConfig.DEBUG) java.util.concurrent.atomic.AtomicBoolean() else null
+        val observedRequestRoutes = if (BuildConfig.DEBUG) ConcurrentHashMap.newKeySet<String>() else null
         val observeRequest = java.util.function.Consumer<StreamRequestObservation> { observation ->
             state.recordRequestObservation(observation)
-            if (firstRequest?.compareAndSet(false, true) == true) {
+            if (observedRequestRoutes?.add("${observation.requestType}:${observation.route}") == true) {
                 val backend = if (useHttpEngine) C.HTTP_ENGINE else C.OKHTTP
                 Log.i("PlaybackNetwork", "source_backend=$backend stream=$streamSource request_type=${observation.requestType} route=${observation.route}")
             }
