@@ -295,7 +295,7 @@ public class OkHttpDataSource extends BaseDataSource implements HttpDataSource {
     Response response;
     ResponseBody responseBody;
     Call call; // xtra: proxy
-    if (dataSpec.uri.getHost() != null && dataSpec.uri.getHost().matches(TwitchHlsRequestRules.MEDIA_PLAYLIST_REGEX) && mediaPlaylistProxyClient != null && getProxyMediaPlaylist.invoke()) {
+    if (TwitchHlsRequestRules.isMediaPlaylist(dataSpec.uri.getHost(), dataSpec.uri.getPath()) && mediaPlaylistProxyClient != null && getProxyMediaPlaylist.invoke()) {
       call = mediaPlaylistProxyClient.newCall(request);
     } else {
       call = callFactory.newCall(request);
@@ -384,7 +384,7 @@ public class OkHttpDataSource extends BaseDataSource implements HttpDataSource {
   private static String requestType(DataSpec dataSpec) {
     String host = dataSpec.uri.getHost();
     if (host != null && host.matches(TwitchHlsRequestRules.MULTIVARIANT_PLAYLIST_REGEX)) return "Multivariant playlist";
-    if (host != null && host.matches(TwitchHlsRequestRules.MEDIA_PLAYLIST_REGEX)) return "Media playlist";
+    if (TwitchHlsRequestRules.isMediaPlaylist(host, dataSpec.uri.getPath())) return "Media playlist";
     return "Media segment";
   }
 

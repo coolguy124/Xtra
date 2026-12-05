@@ -135,6 +135,7 @@ class StreamMedia3Runtime(
         C.PLAYER_PROXY_URL,
         C.PROXY_PLAYBACK_ACCESS_TOKEN,
         C.PROXY_MULTIVARIANT_PLAYLIST,
+        C.PROXY_MEDIA_PLAYLIST,
         C.PROXY_HOST,
         C.PROXY_PORT,
         C.PROXY_USER,

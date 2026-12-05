@@ -793,7 +793,7 @@ Metadata text</string>
     <string name="settings_http_proxy">Use HTTP proxy</string>
     <string name="settings_http_proxy_summary">Route supported Xtra requests through a proxy server.</string>
     <string name="settings_http_proxy_routing">Playback request routing</string>
-    <string name="settings_http_proxy_routing_summary">By default, only media playlists use the proxy. Enable all three if your proxy needs every playback request; no network-engine change is needed.</string>
+    <string name="settings_http_proxy_routing_summary">By default, media playlists use the proxy. Enable the other options only if your proxy needs token or initial playlist requests too. Video segments connect directly.</string>
     <string name="settings_http_proxy_route_token_summary">Route the Twitch request that gets a stream playback token through the proxy.</string>
     <string name="settings_http_proxy_route_multivariant_summary">Route the initial playlist that lists available stream qualities through the proxy.</string>
     <string name="settings_http_proxy_route_media_summary">Route ongoing media playlists through the proxy. This is on by default.</string>
