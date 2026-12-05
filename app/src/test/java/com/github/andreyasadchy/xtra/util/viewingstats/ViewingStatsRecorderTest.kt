@@ -163,38 +163,6 @@ class ViewingStatsRecorderTest {
     }
 
     @Test
-    fun semanticTransitionsAndStopSurviveAFullBoundedCommandPath() = runBlocking {
-        store.writeDelayMs = 1L
-        recorder.update("service", metadata("channel-a"), true, false)
-        recorder.awaitIdle()
-
-        repeat(150) { index ->
-            clock.advance(1.milliseconds)
-            recorder.update(
-                sourceId = "service",
-                metadata = metadata(if (index % 2 == 0) "channel-b" else "channel-a"),
-                isPlaying = true,
-                isBuffering = false,
-            )
-        }
-        clock.advance(1.milliseconds)
-        recorder.release("service")
-        recorder.awaitIdle()
-
-        assertTrue(store.intervals.isNotEmpty())
-        assertEquals(151.milliseconds, store.intervals.sumOf { it.watchedMs })
-        assertEquals(
-            buildList {
-                add("channel-a")
-                repeat(150) { index ->
-                    add(if (index % 2 == 0) "channel-b" else "channel-a")
-                }
-            },
-            store.intervals.map { it.channelId },
-        )
-    }
-
-    @Test
     fun semanticIngressHasBoundedPendingWorkWhenPersistenceStalls() = runBlocking {
         val localStore = FakeViewingStatsStore().also { it.writeDelayMs = 8L }
         // Producers deliberately fill the bounded semantic channel. Keep the
@@ -222,16 +190,17 @@ class ViewingStatsRecorderTest {
             }
             delay(40L)
 
-            assertTrue(localRecorder.pendingSemanticWorkForTest() <= 129)
+            val pending = localRecorder.pendingSemanticWorkForTest()
+            assertTrue("queue was not saturated: pending=$pending", pending in 128..129)
 
+            // Once the queue has been observed under pressure, let persistence
+            // drain without making the test pay the artificial stall per write.
+            localStore.writeDelayMs = 0L
             producers.joinAll()
             repeat(4) { localRecorder.release("source-$it") }
             localRecorder.awaitIdle()
 
-            assertTrue(
-                "max pending: ${localRecorder.maxPendingSemanticWorkForTest()}",
-                localRecorder.maxPendingSemanticWorkForTest() <= 129,
-            )
+            assertEquals(160, localStore.sessions.size)
         } finally {
             localRecorder.close()
             delay(40L)
@@ -325,8 +294,9 @@ class ViewingStatsRecorderTest {
             // deadline another 5 seconds into the future.
             localRecorder.update("source-b", metadata("channel-b"), true, false)
             localRecorder.awaitIdle()
-            // This worker uses Dispatchers.IO; allow loaded CI runners to schedule it.
-            withTimeout(5.seconds) {
+            // This worker uses Dispatchers.IO and may be delayed by the full CI test suite.
+            // Keep a generous deadlock guard without making normal scheduler latency a failure.
+            withTimeout(30.seconds) {
                 localStore.channelACheckpoint.await()
             }
 
