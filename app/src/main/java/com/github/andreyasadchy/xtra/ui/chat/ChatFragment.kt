@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
+import android.text.method.ScrollingMovementMethod
 import android.text.style.StyleSpan
 import android.text.format.DateUtils
 import android.text.method.LinkMovementMethod
@@ -1324,7 +1325,13 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         editText.onSelectionChangedListener = { _, _ ->
                             updateCommandRecommendations()
                             if (emoteRecommendationsEnabled || usernameRecommendationsEnabled) updateRecommendationInput()
+                            updateChatDraftPreview()
                         }
+                        draftPreview.movementMethod = ScrollingMovementMethod.getInstance()
+                        draftPreview.isFocusable = false
+                        draftPreview.isFocusableInTouchMode = false
+                        draftPreview.isClickable = false
+                        draftPreview.isLongClickable = false
                         updateCommandRecommendations()
                         if (emoteRecommendationsEnabled || usernameRecommendationsEnabled) updateRecommendationInput()
                         editText.setTokenizer(SpaceTokenizer())
@@ -1346,7 +1353,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                             chatBarVisible = requireContext().prefs().getBoolean(C.KEY_CHAT_BAR_VISIBLE, true),
                         )
                         updateRecommendationVisibility()
-                        editText.isEnabled = enableMessaging && !composerSubmissionInProgress
+                        editText.isEnabled = canEditChatDraft()
                         updateSlowModeIndicator(viewModel.slowModeState.value)
                         messageView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                             updateComposerDensity()
@@ -2909,9 +2916,59 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         val canShareWithoutMessage = composerOverlayState is ComposerOverlayState.StreakShare
         val blockedBySlowMode = composerOverlayState == null && viewModel.isSlowModeBlocked()
         binding.send.isVisible = !anonymousModeActive && !composerSubmissionInProgress && (hasText || canShareWithoutMessage)
-        binding.send.isEnabled = !anonymousModeActive && !blockedBySlowMode
+        binding.send.isEnabled = messagingEnabled && !anonymousModeActive && !blockedBySlowMode
         binding.clear.isVisible = !anonymousModeActive && !composerSubmissionInProgress && hasText
+        binding.editText.isEnabled = canEditChatDraft()
+        updateChatDraftPreview()
         updateRecommendationVisibility()
+    }
+
+    private fun canEditChatDraft(): Boolean =
+        arguments?.getBoolean(KEY_IS_LIVE) == true &&
+            _binding?.messageView?.isVisible == true &&
+            !anonymousModeActive &&
+            !composerSubmissionInProgress
+
+    private fun updateChatDraftPreview() {
+        val currentBinding = _binding ?: return
+        val preview = currentBinding.draftPreview
+        val draft = currentBinding.editText.text.toString()
+        val shouldShow = draft.isNotBlank() && currentBinding.messageView.isVisible
+        preview.isVisible = shouldShow
+        if (!shouldShow) {
+            if (preview.text.isNotEmpty()) preview.text = ""
+            preview.scrollTo(0, 0)
+            return
+        }
+
+        if (preview.text.toString() != draft) preview.text = draft
+        preview.post {
+            val activeBinding = _binding ?: return@post
+            val activePreview = activeBinding.draftPreview
+            val activeDraft = activeBinding.editText.text
+            if (!activePreview.isVisible || activeDraft.isBlank() ||
+                activePreview.text.toString() != activeDraft.toString()
+            ) {
+                return@post
+            }
+            val layout = activePreview.layout ?: return@post
+            val cursor = activeBinding.editText.selectionStart.coerceIn(0, activeDraft.length)
+            val line = layout.getLineForOffset(cursor)
+            val viewportHeight = activePreview.height - activePreview.compoundPaddingTop - activePreview.compoundPaddingBottom
+            if (viewportHeight <= 0) return@post
+
+            val visibleTop = activePreview.scrollY
+            val visibleBottom = visibleTop + viewportHeight
+            val lineTop = layout.getLineTop(line)
+            val lineBottom = layout.getLineBottom(line)
+            val targetScrollY = when {
+                lineTop < visibleTop -> lineTop
+                lineBottom > visibleBottom -> lineBottom - viewportHeight
+                else -> visibleTop
+            }
+            val maxScrollY = max(layout.height - viewportHeight, 0)
+            activePreview.scrollTo(0, targetScrollY.coerceIn(0, maxScrollY))
+        }
     }
 
     private fun refreshMessagingEnabled() {
@@ -2930,7 +2987,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             isSlidingPlayerLayout = isInSlidingPlayerLayout(binding.root),
             chatBarVisible = requireContext().prefs().getBoolean(C.KEY_CHAT_BAR_VISIBLE, true),
         )
-        binding.editText.isEnabled = messagingEnabled && !anonymousModeActive && !composerSubmissionInProgress
+        binding.editText.isEnabled = canEditChatDraft()
         binding.emotes.isEnabled = !anonymousModeActive
         updateComposerButtons()
         updateRecommendationVisibility()
@@ -3302,7 +3359,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         pendingComposerText = null
         pendingOverlaySubmission = null
         composerSubmissionInProgress = false
-        binding.editText.isEnabled = messagingEnabled && !composerSubmissionInProgress
+        binding.editText.isEnabled = canEditChatDraft()
         updateComposerButtons()
     }
 
@@ -3933,7 +3990,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         when (result) {
             is ChatSendResult.Success -> {
                 currentBinding.editText.text.clear()
-                currentBinding.editText.isEnabled = messagingEnabled
+                currentBinding.editText.isEnabled = canEditChatDraft()
                 resetMessageComposerAction()
                 (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                     .hideSoftInputFromWindow(currentBinding.editText.windowToken, 0)
@@ -3946,7 +4003,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                     currentBinding.editText.setText(submittedText)
                     currentBinding.editText.setSelection(currentBinding.editText.length())
                 }
-                currentBinding.editText.isEnabled = messagingEnabled
+                currentBinding.editText.isEnabled = canEditChatDraft()
                 if (messagingEnabled) currentBinding.editText.requestFocus()
                 val safeMessage = result.message
                     .takeIf { it.length <= 120 }
